@@ -112,6 +112,8 @@ python realworld_track/v5/scripts/redesign_rw_figures.py \
   --exclude-methods diagonal_sst,data_free_sst
 
 # 3. Unit & contract tests (including Tables 7 & 8 invariants)
+#    Run standard_track/fetch_mergebench.sh first to populate standard_track/merging/ (otherwise test_safemerge_extended.py is skipped)
+bash standard_track/fetch_mergebench.sh
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest \
   standard_track/safemerge/tests \
   realworld_track/v5/tests -q

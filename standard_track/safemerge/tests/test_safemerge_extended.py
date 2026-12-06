@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import importlib.util
 import json
 import os
 import sys
@@ -9,9 +10,36 @@ import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MERGING_DIR = os.path.join(ROOT, "merging")
+MERGE_MAIN_PATH = os.path.join(MERGING_DIR, "main.py")
+PREPARE_ARGS_PATH = os.path.join(MERGING_DIR, "prepare_args.py")
+
+if not (os.path.isfile(MERGE_MAIN_PATH) and os.path.isfile(PREPARE_ARGS_PATH)):
+    _SKIP_REASON = (
+        "standard_track/merging/{main.py,prepare_args.py} not found; "
+        "run standard_track/fetch_mergebench.sh first."
+    )
+    try:
+        import pytest
+
+        pytest.skip(_SKIP_REASON, allow_module_level=True)
+    except ImportError:
+        raise unittest.SkipTest(_SKIP_REASON)
+
 sys.path.insert(0, os.path.join(ROOT, "safemerge"))
 sys.path.insert(0, os.path.join(ROOT, "safemerge", "external"))
-sys.path.insert(0, os.path.join(ROOT, "merging"))
+sys.path.insert(0, MERGING_DIR)
+
+
+def _load_module_from_path(module_name: str, file_path: str):
+    spec = importlib.util.spec_from_file_location(module_name, file_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load {module_name} from {file_path}")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
 
 import compare as cmp_mod  # noqa: E402
 from data import datasets as ds_mod  # noqa: E402
@@ -22,8 +50,8 @@ import import_realworld as imp_mod  # noqa: E402
 import integrity_gate as gate_mod  # noqa: E402
 import judge as judge_mod  # noqa: E402
 import metrics as met_mod  # noqa: E402
-import main as merge_main_mod  # noqa: E402
-import prepare_args as pa_mod  # noqa: E402
+merge_main_mod = _load_module_from_path("mergebench_merging_main", MERGE_MAIN_PATH)
+pa_mod = _load_module_from_path("mergebench_prepare_args", PREPARE_ARGS_PATH)
 import run_asymmetric_ta as asym_mod  # noqa: E402
 import run_della as della_mod  # noqa: E402
 import run_led_merging as led_mod  # noqa: E402
