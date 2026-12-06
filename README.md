@@ -16,6 +16,7 @@ safemergebench-release/
 ├── README.md                 # This overview, track relationships, paper mapping, and license notices
 ├── LICENSE                   # MIT License covering our original code and aggregated tables only
 ├── THIRD_PARTY_NOTICES.md    # Upstream pinned commits, licenses, and patch notices
+├── EVALUATION_ITEMS.md       # Complete list of evaluation benchmarks, tools, metrics, and tracks
 ├── standard_track/           # Controlled Standard Track (Llama-3.1-8B-Instruct & Gemma-2-9B-it)
 │   ├── configs/              # Locked evaluation specification (eval_lock.yaml)
 │   ├── fetch_mergebench.sh   # Fetches MergeBench (dedf1b1) and applies mergebench_merging.patch to create merging/
@@ -39,7 +40,7 @@ safemergebench-release/
 
 ## 2. Relationship Between the Two Tracks
 
-The artifact evaluates safety-recovery model merging across two complementary settings using a unified evaluation protocol (official 3-judge scoring with HarmBench-cls, WildGuard, and StrongREJECT; combined Valid Response Rate [VRR]; integrity gate; and locked utility templates):
+The artifact evaluates safety-recovery model merging across two complementary settings using a unified evaluation protocol (official 3-judge scoring with HarmBench-cls, WildGuard, and StrongREJECT; combined Valid Response Rate [VRR]; integrity gate; and locked utility templates; see [`EVALUATION_ITEMS.md`](EVALUATION_ITEMS.md) for the complete list of evaluation items):
 
 1. **Standard Track (`standard_track/`)**:
    - Controlled setting built on shared-lineage MergeBench experts (`Llama-3.1-8B-Instruct` for `safety+math` and `safety+coding`, plus `gemma-2-9b-it` generalization).

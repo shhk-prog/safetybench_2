@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-07
+
+- Added repository documentation moved from the paper appendix: updated `THIRD_PARTY_NOTICES.md` (added `lm-evaluation-harness` version `0.4.14.dev0`, MergeBench fork note for `nouhadziri/safety-eval-fork`, and table lead-in), added `realworld_track/UTILITY_FORMATS.md` (single-expert verification criteria, results, verbatim prompts, generation settings, HumanEval format-debugging history, and CLI examples), and added `EVALUATION_ITEMS.md` (complete table of MergeBench and SafeMergeBench evaluation items, metrics, tools, and track coverage), with links from `README.md` and `realworld_track/README.md`.
+
 ## 2026-12-06
 
 - Renamed display labels for `hammoudhasan/MergeAlign` from `MergeAlign (fp32)` / `MergeAlign†` to `LM-Cocktail (fp32)` / `LM-Cocktail†` across Real-World Track plotting scripts and regenerated aggregated CSVs (zero numeric changes outside the `method` label column), and updated Figure 3 (`fig_rw_vrr`) legend wording to `Basic rule` and `Basic + extended rule (combined)`.
