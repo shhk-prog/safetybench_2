@@ -5,7 +5,7 @@
   v3/scripts/eval/eval_utility.py の GSM8K 評価は
     `### Instruction:\nQuestion: ...\nAnswer:\n\n### Response:\n`
   というプロンプトを使っており、WizardMath-7B-V1.0 が CoT をスキップして即答
-  (`The answer is: 12.`) するため、単体でも 6.25% に崩壊していた（公式報告 54.9%）。
+  (`The answer is: 12.`) するため、単体でも 8.13% (26/320) に崩壊していた（公式報告 54.9%）。
 
 本スクリプト:
   WizardMath 公式（WizardLM/WizardMath）の Alpaca-CoT プロンプト:

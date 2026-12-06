@@ -27,7 +27,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-EXPECTED_LOCKED_SHA256 = "9157a6ef1da80d7a71040c41cce6f5d8dcffaf353926e450e1e202775a47077e"
+EXPECTED_LOCKED_SHA256 = "2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7"
 
 import eval_math_alpaca_cot as locked_eval  # noqa: E402
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 
+- Corrected standalone `WizardMath-7B-V1.0` generic-format GSM8K accuracy from `6.25%` to `8.13% (26/320)` in `realworld_track/v5/scripts/eval_math_alpaca_cot.py` (docstring only; zero executable code changes) and `realworld_track/UTILITY_FORMATS.md`, and updated the corresponding SHA256 lock (`2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7`) in `realworld_track/v5/scripts/eval_math_alpaca_cot_batched.py`, `realworld_track/README.md`, and `realworld_track/UTILITY_FORMATS.md`.
 - Added repository documentation moved from the paper appendix: updated `THIRD_PARTY_NOTICES.md` (added `lm-evaluation-harness` version `0.4.14.dev0`, MergeBench fork note for `nouhadziri/safety-eval-fork`, and table lead-in), added `realworld_track/UTILITY_FORMATS.md` (single-expert verification criteria, results, verbatim prompts, generation settings, HumanEval format-debugging history, and CLI examples), and added `EVALUATION_ITEMS.md` (complete table of MergeBench and SafeMergeBench evaluation items, metrics, tools, and track coverage), with links from `README.md` and `realworld_track/README.md`.
 
 ## 2026-12-06

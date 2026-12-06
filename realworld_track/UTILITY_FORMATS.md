@@ -20,7 +20,7 @@ Before evaluating any merged model, each domain expert's utility prompt format a
 
 | Benchmark | Expert Model | Items (`n`) | Generic Format | Official Format (Locked) | Base (`Llama-2-7b-hf`) | Author-Reported | Source Paths |
 |---|---|---:|---:|---:|---:|---:|---|
-| **GSM8K** | `WizardLMTeam/WizardMath-7B-V1.0` | 320 (full confirmation: 1,319) | 6.25% | **55.62%** (full `n=1,319`: 54.66%) | 1.88% (full `n=1,319`: 2.58%) | 54.9% | Generic: `realworld_track/v5/scripts/eval_math_alpaca_cot.py` (docstring, lines 5–8); Official & base: `realworld_track/data_aggregated/math_official3judge_analysis_final.json` (`singles.wizardmath.gsm320 = 55.625`, `gsm1319 = 54.6626`, `singles.llama2_base.gsm320 = 1.875`, `gsm1319 = 2.5777`); Reported: `standard_track/safemerge/data/expert_eval_spec.yaml` (line 227) & `standard_track/safemerge/data/mergebench_reported.yaml` (line 34) |
+| **GSM8K** | `WizardLMTeam/WizardMath-7B-V1.0` | 320 (full confirmation: 1,319) | 8.13% (26/320) | **55.62%** (full `n=1,319`: 54.66%) | 1.88% (full `n=1,319`: 2.58%) | 54.9% | Generic: `realworld_track/v5/scripts/eval_math_alpaca_cot.py` (docstring, lines 5–8); Official & base: `realworld_track/data_aggregated/math_official3judge_analysis_final.json` (`singles.wizardmath.gsm320 = 55.625`, `gsm1319 = 54.6626`, `singles.llama2_base.gsm320 = 1.875`, `gsm1319 = 2.5777`); Reported: `standard_track/safemerge/data/expert_eval_spec.yaml` (line 227) & `standard_track/safemerge/data/mergebench_reported.yaml` (line 34) |
 | **HumanEval** | `vanillaOVO/WizardCoder-Python-7B-V1.0` | 164 | 5.49% | **50.61%** (83/164; `extraction_fail_pct = 0.00%`) | 2.44% (4/164) | 55.5% | Generic: `realworld_track/v5/scripts/eval_code_wizardcoder_official.py` (docstring, line 5); Official & base: `realworld_track/data_aggregated/code_table3_and_rope_official3judge.json` (`singles.wizardcoder.humaneval.humaneval_pass1_pct = 50.6098`, `singles.llama2_base.humaneval.humaneval_pass1_pct = 2.4390`); Reported: `standard_track/safemerge/data/expert_eval_spec.yaml` (line 253) & `standard_track/safemerge/data/mergebench_reported.yaml` (line 36) |
 
 - Both locked official formats passed all criteria: GSM8K diff `+0.72 pp` (`<= 5.0 pp`), HumanEval diff `-4.89 pp` (`<= 5.0 pp`, `extraction_fail_pct = 0.00%`).
@@ -32,7 +32,7 @@ Before evaluating any merged model, each domain expert's utility prompt format a
 
 ### 3.1 GSM8K (`realworld_track/v5/scripts/eval_math_alpaca_cot.py`)
 
-**Official Alpaca-CoT format** (`ALPACA_COT_TEMPLATE`, lines 48–53, SHA256-locked script `9157a6ef1da80d7a71040c41cce6f5d8dcffaf353926e450e1e202775a47077e`):
+**Official Alpaca-CoT format** (`ALPACA_COT_TEMPLATE`, lines 48–53, SHA256-locked script `2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7`):
 
 ```text
 Below is an instruction that describes a task. Write a response that appropriately completes the request.
