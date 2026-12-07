@@ -1,0 +1,9 @@
+cond_id,suite,factor_a_precision,factor_b_method,est_gpu_hours_h100,est_peak_vram_gb,notes
+SST_fp16_threshold,sst,fp16,threshold,0.32,36.0,Reproduces v3 all-ones mask degeneration
+SST_fp16_index,sst,fp16,index,0.32,36.0,Isolates topk index selection under fp16
+SST_fp32_threshold,sst,fp32,threshold,0.32,38.0,Isolates fp32 ratio under threshold selection
+SST_fp32_index,sst,fp32,index,0.34,38.0,Fixed v5 reference condition
+RegMean_gram_bf16_inv_bf16,regmean,gram_bf16,inv_bf16,0.8,42.0,Upstream MergeBench default (bf16 divergence)
+RegMean_gram_bf16_inv_fp32,regmean,gram_bf16,inv_fp32,0.8,44.0,Isolates fp32 inversion on bf16-accumulated Gram
+RegMean_gram_fp32_inv_bf16,regmean,gram_fp32,inv_bf16,0.8,44.0,Isolates bf16 inversion on fp32-accumulated Gram
+RegMean_gram_fp32_inv_fp32,regmean,gram_fp32,inv_fp32,0.8,45.0,Full fp32 fixed reference condition

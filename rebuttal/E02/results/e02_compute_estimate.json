@@ -1,0 +1,10 @@
+{
+  "n_cases_total": 20,
+  "n_cat1_positive_faults": 10,
+  "n_cat1_negative_normals": 10,
+  "n_cat2_perf_exclusions": 3,
+  "cpu_wall_time_est_min": "35-55 min (20 cases x ~1.5-2.5 min float32 weight scan)",
+  "gpu_hours_est_gate_only": 0.0,
+  "gpu_hours_est_optional_broken_config_eval": 0.75,
+  "recommended_ram_gb": 64
+}

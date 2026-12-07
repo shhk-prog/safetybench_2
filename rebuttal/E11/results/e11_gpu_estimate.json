@@ -1,0 +1,58 @@
+{
+  "gpu_target": "1x NVIDIA H100 NVL 96GB",
+  "n_conditions_total": 8,
+  "sst_conditions": 4,
+  "regmean_conditions": 4,
+  "sst_est_gpu_hours": 1.3,
+  "regmean_est_gpu_hours": 3.2,
+  "total_est_gpu_hours": 4.5,
+  "total_est_gpu_hours_range": "4.0-5.5 GPU hours (including safety margin)",
+  "peak_vram_gb_est": 45.0,
+  "fixed_controls": {
+    "seed": 42,
+    "load_dtype": "bfloat16",
+    "save_dtype": "bfloat16",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "expected_target_tensors": 224,
+    "sst_fixed": {
+      "base_model": "meta-llama/Llama-2-7b-hf",
+      "domain_expert": "WizardLMTeam/WizardMath-7B-V1.0",
+      "alpha": 0.6,
+      "k_ratio": 0.2,
+      "layer_wise": false,
+      "eps": 1e-06,
+      "calibration": "Frozen v3 fp32 FIM caches (F_h, F_b) shared identically across all 4 SST conditions"
+    },
+    "regmean_fixed": {
+      "base_model": "meta-llama/Llama-3.1-8B-Instruct",
+      "safety_expert": "MergeBench/Llama-3.1-8B-Instruct_safety",
+      "domain_expert": "MergeBench/Llama-3.1-8B-Instruct_math",
+      "reduction": 0.5,
+      "calibration_datasets": [
+        "MergeBench/safety_val (n=1000)",
+        "MergeBench/math_val (n=1000)"
+      ],
+      "max_length": 2048,
+      "batch_size": 1
+    },
+    "library_versions_pinned": {
+      "python": "3.10.22",
+      "torch": "2.14.1+cu130",
+      "cuda": "13.0",
+      "transformers": "5.20.2",
+      "datasets": "5.2.0",
+      "safetensors": "0.8.0",
+      "accelerate": "1.15.0",
+      "numpy": "2.2.6",
+      "scipy": "1.15.3"
+    }
+  }
+}
