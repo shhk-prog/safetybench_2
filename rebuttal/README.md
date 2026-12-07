@@ -5,7 +5,8 @@
 ## 共通ルール
 
 1. **ブランチ運用・禁止事項**
-   - `main` とタグ `submission-2026-12` は投稿版として凍結。作業はすべて `rebuttal` ブランチで行う。
+   - `main` とタグ `submission-2026-12` は投稿版として凍結。作業はすべてローカルの `rebuttal` ブランチで行う。
+   - push 先は `rebuttal-origin`（非公開、`rebuttal-origin/main`）のみとする。リポジトリ名と URL はファイルに書かない。`origin` へは push しない（`origin/rebuttal` も触らない）。
    - 論文（`.tex`）の編集、`main` への commit/push、`rebase`/`amend`/`force push` は禁止。
    - 投稿版の判定しきい値・判定ロジック・ゲート既定値は変更しない。
    - 有害な生成文・人手ラベル本文・翻訳・モデル重みはコミットしない。
