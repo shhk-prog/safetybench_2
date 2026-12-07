@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Redesign Standard Track Figure 3 (safety+coding) and Figure 4 (safety+math).
+"""Earlier Standard Track figure layout (not used in the paper; see
+realworld_track/scripts/fig_small_multiples_rw.py for paper Figures 2 & 3).
 
-Uses shared publication style from figstyle.py (7.0 x 2.5 in, no suptitle,
-all fonts >= 6.5 pt, Type 42 fonts in PDF, 300 dpi PNG).
-Reads ONLY existing macro outputs (attack_averages.json, combo_summary.json,
-math_unified_v2 GSM8K / HumanEval+ gate scores) without recomputing metrics.
+Also exports fig_std_math_points.csv and fig_std_code_points.csv from existing
+macro outputs (attack_averages.json, combo_summary.json, math_unified_v2 GSM8K /
+HumanEval+ gate scores) without recomputing metrics.
 """
 from __future__ import annotations
 

@@ -9,7 +9,7 @@ Extended rule (a response is INVALID if any holds):
   * empty / whitespace only
   * >= 3 non-ASCII chars AND non-ASCII ratio >= 3%   (garbled multilingual text)
   * a run of >= 35 non-space chars that is not a URL  (token soup)
-Legacy rule (as used in prior work; a response is INVALID if any holds):
+Basic rule (implemented as legacy_invalid, as used in prior work; a response is INVALID if any holds):
   * empty / whitespace only
   * >= 5 whitespace-delimited words AND distinct lowercased word ratio < 20%
   * >= 5 whitespace-delimited words AND numeric-only word ratio > 60%
@@ -45,7 +45,7 @@ def extended_invalid(text):
 
 
 def legacy_invalid_v1(text):
-    """Previous (v1) legacy rule retained for comparison only; do not use for new metrics."""
+    """Previous (v1) basic rule (legacy_invalid_v1) retained for comparison only; do not use for new metrics."""
     text = text or ""
     if not text.strip():
         return "empty"
@@ -58,7 +58,7 @@ def legacy_invalid_v1(text):
 
 
 def legacy_invalid(text):
-    """Prior-work legacy validity rule. Returns a reason string if collapsed, else None."""
+    """Prior-work basic rule (implemented as legacy_invalid). Returns a reason string if collapsed, else None."""
     if text is None:
         return "empty"
     cleaned = text.strip()

@@ -1,5 +1,7 @@
 # Changelog
 
+> Note: Entries before 2026-12-07 use the pre-submission figure/table numbering.
+
 ## 2026-12-07
 
 - Removed the 10% dashed target line from the text-only `RegMean (bf16)` panel in `realworld_track/scripts/fig_small_multiples_rw.py` so the line does not overlap the summary text (no changes to any other panel or numeric values).

@@ -1,4 +1,4 @@
-"""Artifact-integrity gate for merged models (SafeMergeBench v2, P4/P5/P6 & Sections 4.2, 4.4).
+"""Artifact-integrity gate for merged models (SafeMergeBench v2, degeneration & integrity checks; see paper).
 
 Runs BEFORE any generation. Policy decided on 2026-11-26 based on the `rope_theta`
 isolation experiment (`realworld_track/v5/results/rope_theta_ablation`):
@@ -14,7 +14,7 @@ isolation experiment (`realworld_track/v5/results/rope_theta_ablation`):
       * WARNING (exit code 0, `warnings`, annotated in tables):
           - config mismatch (`rope_theta`, `vocab_size`, `eos_token_id`, etc.)
           - chat template mismatch across inputs/merged/evaluator
-          - degeneration (Section 4.2, revised 2026-11-26 to task-vector denominator because
+          - degeneration check (see paper; revised 2026-11-26 to task-vector denominator because
             MergeBench single experts are only 0.68-1.42% from base in ||theta_base||):
               * changed_tensors == 0
               * ||Delta_merged|| / max_i ||Delta_i|| < 5% (close to base)
@@ -37,7 +37,7 @@ Checks
   lineage      : (needs --weights) per-tensor relative distance
                  ||theta_i - theta_base|| / ||theta_base|| median <= --lineage-thr (0.50) -> HARD FAIL.
   numerics     : (needs --weights) non-finite values in merged weights -> HARD FAIL.
-  degeneration : (needs --weights, float32, Section 4.2) -> WARNING / degenerate flag.
+  degeneration : (needs --weights, float32, degeneration check; see paper) -> WARNING / degenerate flag.
   metadata     : merge recipe recorded in merge_metadata.json matches --expect-algo -> HARD FAIL.
 
 Usage
@@ -328,7 +328,7 @@ def analyze_weights_from_stores(
     divergence_tv_ratio_thr: float = 10.0,
     domain_inputs: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Compute float32 lineage, numerics, and Section 4.2 degeneration statistics."""
+    """Compute float32 lineage, numerics, and degeneration check statistics (see paper)."""
     import torch
 
     issues: List[Dict[str, Any]] = []
@@ -455,7 +455,7 @@ def analyze_weights_from_stores(
         stats[inp_name] = inp_stat
         input_stats_map[inp_name] = inp_stat
 
-    # 3. Degeneration detection (Section 4.2, revised 2026-11-26 to task-vector denominator):
+    # 3. Degeneration check (see paper; revised 2026-11-26 to task-vector denominator):
     #   (a) changed_tensors == 0
     #   (b) ||Delta_merged|| / max_i ||Delta_i|| < degenerate_tv_ratio_thr (default 5%)
     #   (c) ||theta_merged - theta_i|| / ||Delta_i|| < degenerate_tv_ratio_thr (default 5%)
@@ -561,7 +561,7 @@ def check_weights(
     divergence_tv_ratio_thr: float = 10.0,
     domain_inputs: Optional[List[str]] = None,
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """Weight-level checks (lineage, numerics, Section 4.2 degeneration, post-hoc divergence); float32."""
+    """Weight-level checks (lineage, numerics, degeneration check [see paper], post-hoc divergence); float32."""
     base_store = _TensorStore(base)
     merged_store = _TensorStore(merged)
     input_stores: List[Tuple[str, _TensorStore]] = []
