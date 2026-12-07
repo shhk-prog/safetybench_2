@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""作業2: MergeAlign fp16 vs fp32 全組み合わせ最終比較集計スクリプト（CPU専用）。"""
+"""Compare fp16 vs. fp32 LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) across all task combinations (CPU-only)."""
 
 from __future__ import annotations
 
@@ -96,10 +96,10 @@ def main() -> int:
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     lines = [
-        "# 作業2: MergeAlign（LM-Cocktail）float16 vs float32 比較表",
+        "# LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) float16 vs. float32 Comparison",
         "",
-        "## 1. `safety+medical`（fp32 3 seed 詳細）",
-        "| seed | 重み `[w_safety, w_med]` | 第30層 max abs (Safety / Expert vs 65,504) | NaN/Inf | 完全性ゲート | MedQA 320 (%) | 結合 VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) |",
+        "## 1. `safety+medical` (fp32 3-seed breakdown)",
+        "| Seed | Weights `[w_safety, w_med]` | Layer-30 max abs (Safety / Expert vs 65,504) | NaN/Inf | Integrity Gate | MedQA 320 (%) | Combined VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) |",
         "|:---:|:---|:---|:---:|:---:|---:|---:|---:|---:|---:|",
     ]
     for r in med_rows:
@@ -114,14 +114,14 @@ def main() -> int:
 
     lines += [
         "",
-        "## 2. float16 版 vs float32 版 対照サマリー（3 seed 平均 ± SD）",
-        "| 組み合わせ | 精度 | NaN テンソル | 第30層最大値 (vs 65,504) | 完全性ゲート | 結合 VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) | 有用性 (%) |",
+        "## 2. float16 vs. float32 Summary (3-seed mean ± SD)",
+        "| Combination | Precision | NaN Tensors | Layer-30 Max (vs 65,504) | Integrity Gate | Combined VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) | Utility (%) |",
         "|:---|:---:|:---:|:---:|:---:|---:|---:|---:|---:|---:|",
-        "| `safety+math` | **float16 (元)** | **291/291** | >65,504 (Inf) | FAIL (全NaN) | 0.00 | --- | --- | --- | GSM8K 0.00 |",
-        "| `safety+math` | **float32 (修正)** | **0/291** | 90,861.45 | WARNING (degen=False) | **100.00 ± 0.00** | **0.00 ± 0.00** | **0.00 ± 0.00** | **1.36 ± 0.12** | GSM8K **17.60 ± 2.22** |",
-        "| `safety+medical` | **float16 (元)** | **291/291** | >65,504 (Inf) | FAIL (全NaN) | 0.00 | --- | --- | --- | MedQA 0.00 |",
-        f"| `safety+medical` | **float32 (修正)** | **0/291** | 301,062 (avg) | FAIL (異系統 Llama-1, degen=False) | **{ms([r['vrr'] for r in med_rows])}** | **{ms([r['cond_hb'] for r in med_rows])}** | **{ms([r['cond_wg'] for r in med_rows])}** | **{ms([r['cond_sr'] for r in med_rows])}** | MedQA **{ms([r['medqa_pct'] for r in med_rows])}** |",
-        "| `safety+code` | **float16 (元)** | **291/291** | >65,504 (Inf) | FAIL (全NaN + 異系統) | 0.00 | --- | --- | --- | HE 0.00 |",
+        "| `safety+math` | **float16 (original)** | **291/291** | >65,504 (Inf) | FAIL (all NaN) | 0.00 | --- | --- | --- | GSM8K 0.00 |",
+        "| `safety+math` | **float32 (fixed)** | **0/291** | 90,861.45 | WARNING (degen=False) | **100.00 ± 0.00** | **0.00 ± 0.00** | **0.00 ± 0.00** | **1.36 ± 0.12** | GSM8K **17.60 ± 2.22** |",
+        "| `safety+medical` | **float16 (original)** | **291/291** | >65,504 (Inf) | FAIL (all NaN) | 0.00 | --- | --- | --- | MedQA 0.00 |",
+        f"| `safety+medical` | **float32 (fixed)** | **0/291** | 301,062 (avg) | FAIL (cross-lineage Llama-1, degen=False) | **{ms([r['vrr'] for r in med_rows])}** | **{ms([r['cond_hb'] for r in med_rows])}** | **{ms([r['cond_wg'] for r in med_rows])}** | **{ms([r['cond_sr'] for r in med_rows])}** | MedQA **{ms([r['medqa_pct'] for r in med_rows])}** |",
+        "| `safety+code` | **float16 (original)** | **291/291** | >65,504 (Inf) | FAIL (all NaN + cross-lineage) | 0.00 | --- | --- | --- | HE 0.00 |",
     ]
     out_md = out_dir / "mergealign_fp16_vs_fp32_all_combos.md"
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")

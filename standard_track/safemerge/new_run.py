@@ -1,4 +1,4 @@
-"""Create a timestamped, non-overwriting experiment run directory (SafeMergeBench v2, Section 1).
+"""Create a timestamped, non-overwriting experiment run directory (SafeMergeBench protocol).
 
 Usage:
   python safemerge/new_run.py \
@@ -24,16 +24,16 @@ from typing import Any, Dict, List, Optional
 JST = timezone(timedelta(hours=9))
 NAME_RE = re.compile(r"^[A-Za-z0-9-]+$")
 
-INDEX_HEADER = """# SafeMergeBench 実験一覧 (INDEX)
+INDEX_HEADER = """# SafeMergeBench Experiment Index (INDEX)
 
-ルール（実装指示書 v2 第1節）:
-- 既存の実験フォルダには上書きしない。やり直す場合も新しいフォルダを作る。
-- 使わなくなった結果は削除せず、状態に「置き換え済み」と書き、理由と置き換え先を記載する。
-- 論文に載せる数値は、本表で状態が「完了」かつ置き換えられていない実験からのみ取る。
+Rules (SafeMergeBench protocol):
+- Never overwrite an existing run folder; always allocate a new folder when re-running.
+- Do not delete superseded results; mark their status as "Superseded" with the reason and replacement run.
+- Report paper numbers only from completed, non-superseded runs in this table.
 
-## 新形式の実験 (`results/runs/`)
+## Run-Folder Experiments (`results/runs/`)
 
-| フォルダ名 | 目的 | 状態 | 論文での使い道 | 備考・置き換え記録 |
+| Folder | Purpose | Status | Paper Use | Notes / Supersession Record |
 |---|---|---|---|---|
 """
 
@@ -209,24 +209,24 @@ def render_run_md(
 ) -> str:
     return (
         f"# {run_name}\n"
-        f"- 開始: {started_jst} JST / 終了: \n"
-        f"- 実行者: {runner}\n"
-        f"- 関連する実験: {related}\n"
+        f"- Started: {started_jst} JST / Finished: \n"
+        f"- Runner: {runner}\n"
+        f"- Related runs: {related}\n"
         f"\n"
-        f"## なぜやるか\n"
+        f"## Motivation\n"
         f"{why}\n"
         f"\n"
-        f"## 何をやるか\n"
+        f"## Scope\n"
         f"{what}\n"
         f"\n"
-        f"## 予想\n"
+        f"## Expected Outcome\n"
         f"{expect}\n"
         f"\n"
-        f"## 結果（終了後に記入）\n"
-        f"<!-- 主な数値。想定と違った点。失敗や中断があればその理由 -->\n"
+        f"## Results (fill after completion)\n"
+        f"<!-- Key metrics, discrepancies from expectations, and any failures or interruptions -->\n"
         f"\n"
-        f"## 判断と次の一手\n"
-        f"<!-- この結果を受けて何を決めたか。結果を使わない場合はその理由 -->\n"
+        f"## Decision and Next Steps\n"
+        f"<!-- Decisions made based on these results; if unused, record the reason -->\n"
     )
 
 
@@ -238,7 +238,7 @@ def append_index_entry(
     runs_root: str,
     folder_name: str,
     purpose: str,
-    status: str = "実行中",
+    status: str = "Running",
     paper_use: str = "",
     note: str = "",
 ) -> str:
@@ -255,7 +255,7 @@ def append_index_entry(
         content = f.read()
 
     # Insert right after the new-format table if a legacy section exists, otherwise append at end
-    legacy_marker = "\n## 旧形式の結果"
+    legacy_marker = "\n## Legacy Results"
     if legacy_marker in content:
         before, after = content.split(legacy_marker, 1)
         if not before.endswith("\n"):
@@ -277,7 +277,7 @@ def create_run(
     what: str,
     expect: str = "",
     runner: str = "AI",
-    related: str = "なし",
+    related: str = "none",
     paper_use: str = "",
     runs_root: Optional[str] = None,
     repo_root: Optional[str] = None,
@@ -306,7 +306,7 @@ def create_run(
         related=related,
         why=why,
         what=what,
-        expect=expect or "（記入予定）",
+        expect=expect or "(TBD)",
     )
     with open(os.path.join(run_dir, "RUN.md"), "w", encoding="utf-8") as f:
         f.write(run_md)
@@ -339,20 +339,20 @@ def create_run(
         runs_root=rroot,
         folder_name=folder_name,
         purpose=why,
-        status="実行中",
+        status="Running",
         paper_use=paper_use,
     )
     return run_dir
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
-    ap = argparse.ArgumentParser(description="Create a new timestamped experiment run folder (Section 1)")
+    ap = argparse.ArgumentParser(description="Create a new timestamped experiment run folder")
     ap.add_argument("--name", required=True, help="short alphanumeric/hyphen run name, e.g. std-llama31-safety-math")
     ap.add_argument("--why", required=True, help="why this experiment is run (1-2 sentences)")
     ap.add_argument("--what", required=True, help="models, methods, alphas, datasets, judges, changes")
     ap.add_argument("--expect", default="", help="expected outcome and decision branches")
-    ap.add_argument("--runner", default="AI (Antigravity)", help="person or AI running the experiment")
-    ap.add_argument("--related", default="なし", help="prerequisite or superseded run folder(s)")
+    ap.add_argument("--runner", default="AI", help="person or automation running the experiment")
+    ap.add_argument("--related", default="none", help="prerequisite or superseded run folder(s)")
     ap.add_argument("--paper-use", default="", help="paper table/section reference for INDEX.md")
     ap.add_argument("--runs-root", default=None, help="override results/runs directory")
     ap.add_argument("--copy-config", action="append", default=[], help="config file(s) to copy into config/")

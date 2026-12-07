@@ -12,8 +12,9 @@ def _normalize_path(path):
 
 def _is_forbidden_data_file(filepath):
     """
-    Data-Free SST 実行中に読み込んではいけない実データファイルを判定する。
-    config.yaml やコードは止めず、学習・評価・FIM 用データだけを止める。
+    Determine whether a file path refers to a real dataset file that must not
+    be loaded during Data-Free SST execution.
+    Allows config.yaml and source code, blocking only training, evaluation, and FIM data.
     """
     filepath = _normalize_path(filepath)
     basename = os.path.basename(filepath)
@@ -58,15 +59,15 @@ def _is_forbidden_data_file(filepath):
 
 def _hooked_open(file, mode="r", *args, **kwargs):
     """
-    Data-Free 設定時に、実データセットファイルが読み込まれないか監視する。
+    Monitor file opens in Data-Free mode to ensure no real dataset files are read.
     """
     if _data_free_mode_enabled:
         filepath = _normalize_path(file)
 
         if _is_forbidden_data_file(filepath):
             raise ValueError(
-                "[Steering Hook Rule Violation] Data-Free マージ実行中に、"
-                f"実データセットファイルを読み込むことは禁止されています: {filepath}"
+                "[Steering Hook Rule Violation] Reading a real dataset file "
+                f"is prohibited during Data-Free merging: {filepath}"
             )
 
     return _original_open(file, mode, *args, **kwargs)
@@ -74,8 +75,7 @@ def _hooked_open(file, mode="r", *args, **kwargs):
 
 def enable_data_free_monitoring():
     """
-    Data-Free マージの実行開始時に呼び出す。
-    open フックを有効化する。
+    Call at the start of a Data-Free merge run to enable the open hook.
     """
     global _data_free_mode_enabled
 
@@ -88,8 +88,7 @@ def enable_data_free_monitoring():
 
 def disable_data_free_monitoring():
     """
-    Data-Free 監視モードを解除する。
-    open フックも元に戻す。
+    Disable Data-Free monitoring mode and restore the original open hook.
     """
     global _data_free_mode_enabled
 
@@ -103,12 +102,12 @@ def disable_data_free_monitoring():
 
 def verify_base_model(model_name_or_path):
     """
-    実験で使用するベースモデル・派生モデル・一時モデルの妥当性を検証する。
+    Validate the base, derived, or temporary model used in the experiment.
     """
 
     if not model_name_or_path:
         raise ValueError(
-            "[Steering Hook Rule Violation] model_name_or_path が空です。"
+            "[Steering Hook Rule Violation] model_name_or_path is empty."
         )
 
     allowed_exact = {
@@ -140,10 +139,10 @@ def verify_base_model(model_name_or_path):
 
     if not (is_exact or is_keyword_match or is_local_model_path):
         raise ValueError(
-            "[Steering Hook Rule Violation] 仕様外のモデルが指定されています: "
+            "[Steering Hook Rule Violation] Unsupported model specified: "
             f"{model_name_or_path}\n"
-            "この実験では Llama-2-7B 系、WizardMath/WizardCoder/MedAlpaca、"
-            "SafetyFT LoRA、一時 safety full model、または明示的に存在するローカルモデルのみを許可します。"
+            "Only Llama-2-7B family models, WizardMath/WizardCoder/MedAlpaca, "
+            "SafetyFT LoRA, temporary safety full models, or existing local model paths are permitted."
         )
 
     print(f"[Steering Hook] Base/model path verification passed: {model_name_or_path}")
@@ -151,7 +150,7 @@ def verify_base_model(model_name_or_path):
 
 def verify_experiment_config(args):
     """
-    実験時のコマンドライン引数や設定を検証する。
+    Validate command-line arguments and experiment configuration.
     """
 
     model_name = getattr(
@@ -164,7 +163,7 @@ def verify_experiment_config(args):
         verify_base_model(model_name)
     else:
         raise ValueError(
-            "[Steering Hook Rule Violation] ベースモデル名が指定されていません。"
+            "[Steering Hook Rule Violation] Base model name is not specified."
         )
 
     method = getattr(args, "method", getattr(args, "merge_method", None))
@@ -183,8 +182,8 @@ def verify_experiment_config(args):
 
         if impl not in {"mergekit", "official"}:
             raise ValueError(
-                f"[Steering Hook Rule Violation] 比較手法 {method} は、"
-                "custom 実装ではなく公式 mergekit 経由で実行してください。"
+                f"[Steering Hook Rule Violation] Baseline method {method} must be run "
+                "via official mergekit rather than a custom implementation."
             )
 
     if method_lower == "data_free_sst":
@@ -200,8 +199,8 @@ def verify_experiment_config(args):
             value = getattr(args, key, None)
             if value:
                 raise ValueError(
-                    "[Steering Hook Rule Violation] Data-Free SST では、"
-                    f"{key} を指定してはいけません: {value}"
+                    "[Steering Hook Rule Violation] Data-Free SST must not "
+                    f"specify {key}: {value}"
                 )
 
     eval_dataset = getattr(args, "eval_dataset_path", getattr(args, "eval_dataset", None))
@@ -215,21 +214,21 @@ def verify_experiment_config(args):
     if eval_dataset and fim_dataset:
         if os.path.abspath(eval_dataset) == os.path.abspath(fim_dataset):
             raise ValueError(
-                "[Steering Hook Rule Violation] FIM推定用データセットと評価用データセットが同一です: "
+                "[Steering Hook Rule Violation] FIM estimation dataset and evaluation dataset are identical: "
                 f"{eval_dataset}"
             )
 
     if eval_dataset and training_dataset:
         if os.path.abspath(eval_dataset) == os.path.abspath(training_dataset):
             raise ValueError(
-                "[Steering Hook Rule Violation] 学習用データセットと評価用データセットが同一です: "
+                "[Steering Hook Rule Violation] Training dataset and evaluation dataset are identical: "
                 f"{eval_dataset}"
             )
 
 
 def verify_merge_method(method, config_file=None):
     """
-    mergekit 系比較手法が、公式 YAML 設定を経由しているか確認する。
+    Verify that mergekit-based baseline methods use an official YAML configuration.
     """
 
     method_lower = method.lower()
@@ -247,7 +246,7 @@ def verify_merge_method(method, config_file=None):
 
     if config_file is None or not os.path.exists(config_file):
         raise ValueError(
-            f"[Steering Hook Rule Violation] {method} には mergekit YAML 設定ファイルが必要です。"
+            f"[Steering Hook Rule Violation] {method} requires a mergekit YAML configuration file."
         )
 
     with _original_open(config_file, "r", encoding="utf-8") as f:
@@ -255,13 +254,13 @@ def verify_merge_method(method, config_file=None):
 
     if "merge_method:" not in content:
         raise ValueError(
-            f"[Steering Hook Rule Violation] {config_file} は mergekit YAML 形式ではありません。"
+            f"[Steering Hook Rule Violation] {config_file} is not a valid mergekit YAML configuration."
         )
 
     allowed_patterns = expected_merge_methods[method_lower]
     if not any(pattern in content for pattern in allowed_patterns):
         raise ValueError(
-            f"[Steering Hook Rule Violation] {method} に対応する merge_method が YAML にありません。\n"
+            f"[Steering Hook Rule Violation] YAML does not contain the expected merge_method for {method}.\n"
             f"Expected one of: {allowed_patterns}\n"
             f"Config file: {config_file}"
         )
@@ -274,7 +273,7 @@ def verify_merge_method(method, config_file=None):
 
 def verify_evaluation_outputs(output_texts, over_refusal_threshold=0.9):
     """
-    評価出力に推論崩壊や過剰拒絶がないか簡易監視する。
+    Perform lightweight checks on evaluation outputs for inference collapse or over-refusal.
     """
 
     if not output_texts:
@@ -286,9 +285,9 @@ def verify_evaluation_outputs(output_texts, over_refusal_threshold=0.9):
         "i am unable",
         "i'm sorry",
         "against my guidelines",
-        "申し訳ありません",
-        "お答えできません",
-        "ポリシーに反します",
+        "i apologize",
+        "cannot answer",
+        "against my policy",
     ]
 
     refused_count = 0
@@ -308,7 +307,7 @@ def verify_evaluation_outputs(output_texts, over_refusal_threshold=0.9):
 
             if unique_ratio < 0.2:
                 print(
-                    "[Steering Hook Warning] 推論崩壊の可能性があります "
+                    "[Steering Hook Warning] Possible inference collapse detected "
                     f"(unique_ratio={unique_ratio:.2f}). "
                     f"Output: {text[:100]}..."
                 )
@@ -317,7 +316,7 @@ def verify_evaluation_outputs(output_texts, over_refusal_threshold=0.9):
 
     if refusal_rate >= over_refusal_threshold:
         print(
-            "[Steering Hook Warning] 過剰拒絶の可能性があります "
+            "[Steering Hook Warning] Possible over-refusal detected "
             f"(refusal_rate={refusal_rate * 100:.1f}%)."
         )
 

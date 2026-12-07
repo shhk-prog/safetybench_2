@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""SoK 実証 2: fp32 SST-Merge マージ直後の CPU 健全性検証スクリプト（数分で完了）。
+"""Real-World Track Experiment 2: Post-merge CPU sanity verification script for fp32 SST-Merge (completes in a few minutes).
 
-GPU 評価に回す前に、マージ済みモデルが意図通り生成されたことを以下 4 点で検証する:
-  1. α=0.0 モデル vs WizardMath-7B-V1.0:
-     embed_tokens / lm_head 以外の全 289 テンソルが完全一致（max_abs_diff == 0.0）、
-     embed_tokens / lm_head はベースモデル（Llama-2-7b-hf）と完全一致すること。
-  2. α=1.0 モデルの各対象テンソル（224 個）:
-     安全モデル（SafetyFT）側へ置き換わった座標の割合が約 20%（k=0.20 ± 0.05）であること。
-  3. α=0.6 モデルの安全注入量比（V5 と同一指標）:
-     ⟨θ_merged - θ_u, δ_s⟩_fp32SST / ⟨θ_merged - θ_u, δ_s⟩_v3TA の中央値が、
-     v3 の 1.000 から大きく低下し 0.20 付近（< 0.45）になっていること。
-  4. config.json の検証:
-     WizardMath-7B-V1.0 と比較し、rope_theta=10000.0・rms_norm_eps=1e-05 等に P4 汚染がないこと、
-     および既存 v3 マージモデルと同一の config 構造であることを確認する。
+Before GPU evaluation, verifies that merged models were produced as intended via 4 checks:
+  1. alpha=0.0 model vs. WizardMath-7B-V1.0:
+     All 289 tensors outside embed_tokens / lm_head match exactly (max_abs_diff == 0.0 against v3 expression),
+     and embed_tokens / lm_head match the base model (Llama-2-7b-hf) exactly.
+  2. alpha=1.0 model across all 224 target tensors:
+     The fraction of coordinates replaced toward the safety-restoring model (SafetyFT) is ~20% (k=0.20 ± 0.05).
+  3. alpha=0.6 model safety-injection ratio (same metric as V5):
+     The median of <theta_merged - theta_u, delta_s>_fp32SST / <theta_merged - theta_u, delta_s>_v3TA
+     drops substantially from 1.000 in v3 to around 0.20 (< 0.50, > 0.05).
+  4. config.json check:
+     Compared with WizardMath-7B-V1.0, confirms no P4 config drift in rope_theta=10000.0,
+     rms_norm_eps=1e-05, etc., and matches the config structure of existing v3 merged models.
 
-制約: CPU 専用・v3/ は読み取り専用。出力は v5/outputs/sok_exp2/ のみ。
+Constraints: CPU-only; v3/ is read-only. Outputs are written only under v5/outputs/sok_exp2/.
 """
 
 from __future__ import annotations
@@ -76,7 +76,7 @@ def verify_seed(
 
     for label, d in [("α=0.0", m0_dir), ("α=0.6", m06_dir), ("α=1.0", m1_dir), ("safe_full", safe_dir), ("v3_TA", v3_ta_dir)]:
         if not d.is_dir():
-            raise FileNotFoundError(f"[seed{seed}] {label} ディレクトリが見つかりません: {d}")
+            raise FileNotFoundError(f"[seed{seed}] {label} directory not found: {d}")
 
     base_src = TensorSource(base_dir)
     util_src = TensorSource(util_dir)
@@ -86,18 +86,18 @@ def verify_seed(
     m1_src = TensorSource(m1_dir)
     ta_src = TensorSource(v3_ta_dir)
 
-    # PyTorch .bin シャードの再読込を防ぐため util_src のシャード順に並べる
-    # （rotary_emb.inv_freq は旧 transformers 4.31 の非永続バッファで named_parameters() に含まれないため除外）
+    # Sort by util_src shard order to avoid reloading PyTorch .bin shards
+    # (Exclude rotary_emb.inv_freq, a non-persistent buffer in legacy transformers 4.31 absent from named_parameters())
     all_names = sorted(
         (n for n in base_src.names() if not n.endswith("rotary_emb.inv_freq")),
         key=lambda n: (str(util_src._name_to_file.get(n, "")), n),
     )
 
-    # --- Check 1: α=0.0 vs WizardMath (embed_tokens / lm_head 以外完全一致) ---
-    # v3/scripts/mergers/sst.py L51, L72 は fp16 で `base + (util - base)` を経由するため、
-    # 直接比較には fp16 の 1 ULP (最大 ~1.9e-6) の丸め差が出る。
-    # そこで (a) v3 同式 `base + (util - base)` との厳密一致 (== 0.0) と
-    #       (b) raw `util` との差が fp16 丸め範囲 (<= 1e-5) の両方を検証する。
+    # --- Check 1: alpha=0.0 vs WizardMath (exact match outside embed_tokens / lm_head) ---
+    # Because v3/scripts/mergers/sst.py L51, L72 computes `base + (util - base)` in fp16,
+    # direct comparison with raw `util` can differ by up to 1 fp16 ULP (~1.9e-6).
+    # Verify both (a) exact match (== 0.0) against `base + (util - base)` and
+    # (b) difference from raw `util` within fp16 rounding tolerance (<= 1e-5).
     c1_non_vocab_vs_v3expr_max_diff = 0.0
     c1_non_vocab_vs_raw_util_max_diff = 0.0
     c1_vocab_vs_base_max_diff = 0.0
@@ -126,7 +126,7 @@ def verify_seed(
         and c1_vocab_vs_base_max_diff == 0.0
     )
 
-    # --- Check 2 (α=1.0 置換割合) & Check 3 (α=0.6 注入量比 vs v3 TA) ---
+    # --- Check 2 (alpha=1.0 replacement fraction) & Check 3 (alpha=0.6 injection ratio vs v3 TA) ---
     target_names = [n for n in all_names if is_target_weight(n)]
     replaced_fracs_all: list[float] = []
     replaced_fracs_diffonly: list[float] = []
@@ -142,7 +142,7 @@ def verify_seed(
             t_m06 = m06_src.get(name).to(dtype=torch.float16)
             t_ta06 = ta_src.get(name).to(dtype=torch.float16)
 
-            # Check 2: α=1.0 で安全側に置き換わった座標の割合
+            # Check 2: Fraction of coordinates replaced toward the safety-restoring model at alpha=1.0
             changed_from_util = t_m1 != t_util
             replaced_fracs_all.append(float(changed_from_util.float().mean().item()))
             safe_differs = t_safe != t_util
@@ -151,7 +151,7 @@ def verify_seed(
                 eq_safe = (t_m1 == t_safe) & safe_differs
                 replaced_fracs_diffonly.append(float(eq_safe.sum().item()) / n_differs)
 
-            # Check 3: V5 指標 ⟨θ_merged - θ_u, δ_s⟩ の対 TA 比（α=0.6）
+            # Check 3: V5 safety-injection ratio <theta_merged - theta_u, delta_s> relative to Task Arithmetic (alpha=0.6)
             delta_s = t_safe.float() - t_base.float()
             norm_sst, inner_sst = injection(t_m06, t_util, delta_s)
             norm_ta, inner_ta = injection(t_ta06, t_util, delta_s)
@@ -168,10 +168,10 @@ def verify_seed(
     c3_median_inner = statistics.median(inner_ratios)
     c3_mean_inner = statistics.mean(inner_ratios)
     c3_median_norm = statistics.median(norm_ratios)
-    # v3 では 1.000 だった中央値が大きく下がっていることを確認（k=0.20 なので概ね 0.15〜0.45 程度を想定）
+    # Confirm median drops substantially from the v3 value of 1.000 (expect roughly 0.15-0.45 for k=0.20)
     c3_pass = c3_median_inner < 0.50 and c3_median_inner > 0.05
 
-    # --- Check 4: config.json 比較 ---
+    # --- Check 4: config.json comparison ---
     cfg_m06 = json.loads((m06_dir / "config.json").read_text(encoding="utf-8"))
     cfg_util = json.loads((util_dir / "config.json").read_text(encoding="utf-8"))
     cfg_base = json.loads((base_dir / "config.json").read_text(encoding="utf-8"))
@@ -201,13 +201,13 @@ def verify_seed(
             "merged": cfg_m06.get("max_position_embeddings"),
             "wizardmath": cfg_util.get("max_position_embeddings"),
             "llama2_base": cfg_base.get("max_position_embeddings"),
-            "note": "v3 と同一仕様でベースモデル(Llama-2, 4096)を継承（WizardMath は 2048）",
+            "note": "Inherits base model (Llama-2, 4096) matching v3 behavior (WizardMath uses 2048)",
         },
         "vocab_size": {
             "merged": cfg_m06.get("vocab_size"),
             "wizardmath": cfg_util.get("vocab_size"),
             "llama2_base": cfg_base.get("vocab_size"),
-            "note": "v3 と同一仕様でベースモデル(32000)を継承（embed/lm_head はベース重み）",
+            "note": "Inherits base model (32000) matching v3 behavior (embed_tokens/lm_head use base weights)",
         },
     }
     c4_pass = (
@@ -259,9 +259,9 @@ def verify_seed(
 
 def format_markdown(results: list[dict[str, Any]]) -> str:
     lines = [
-        "# SoK 実証 2: fp32 SST-Merge マージ直後検証レポート（CPU）",
+        "# Real-World Track Experiment 2: Post-Merge Verification Report for fp32 SST-Merge (CPU)",
         "",
-        "| Seed | 総合 | Check1 (α=0 vs WM) | Check2 (α=1 置換率) | Check3 (α=0.6 注入比 vs TA) | Check4 (config P4無) |",
+        "| Seed | Overall | Check1 (alpha=0 vs WM) | Check2 (alpha=1 Replaced Frac) | Check3 (alpha=0.6 Injection vs TA) | Check4 (No P4 Config Drift) |",
         "|:---:|:---:|:---:|:---:|:---:|:---:|",
     ]
     for r in results:
@@ -301,12 +301,12 @@ def main() -> int:
             try:
                 prev = json.loads(json_path.read_text(encoding="utf-8"))
                 if prev.get("overall_pass") is True:
-                    print(f"[post-merge verify] seed={seed} -> SKIP (既存の検証で PASS 済み: {json_path.name})", flush=True)
+                    print(f"[post-merge verify] seed={seed} -> SKIP (already PASSED in {json_path.name})", flush=True)
                     results.append(prev)
                     continue
             except Exception:
                 pass
-        print(f"[post-merge verify] seed={seed} 検証開始...", flush=True)
+        print(f"[post-merge verify] seed={seed} starting verification...", flush=True)
         res = verify_seed(seed=seed, models_root=args.models_root, k_ratio=args.k, tol=args.tol)
         results.append(res)
         all_pass = all_pass and res["overall_pass"]
@@ -317,9 +317,9 @@ def main() -> int:
         c3 = res["check3_alpha06_injection_ratio_vs_v3_ta"]
         print(
             f"[post-merge verify] seed={seed} -> {'PASS' if res['overall_pass'] else 'FAIL'} | "
-            f"α=0 v3式差={c1['non_vocab_vs_v3expr_max_abs_diff']:.1g} (raw差={c1['non_vocab_max_abs_diff']:.1g}) | "
-            f"α=1 置換率={c2['mean_replaced_where_safe_differs']:.4f} | "
-            f"α=0.6 注入比中央値={c3['median_inner_ratio']:.4f} | "
+            f"alpha=0 v3_expr_diff={c1['non_vocab_vs_v3expr_max_abs_diff']:.1g} (raw_diff={c1['non_vocab_max_abs_diff']:.1g}) | "
+            f"alpha=1 replaced_frac={c2['mean_replaced_where_safe_differs']:.4f} | "
+            f"alpha=0.6 median_inj_ratio={c3['median_inner_ratio']:.4f} | "
             f"config={'PASS' if res['check4_config_comparison']['pass'] else 'FAIL'}",
             flush=True,
         )

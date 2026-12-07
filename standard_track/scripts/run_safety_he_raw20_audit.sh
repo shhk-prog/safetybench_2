@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Diagnostic (Point 2): Generate raw (pre-stop_word) completions for 20 HumanEval+ problems
+# Diagnostic: Generate raw (pre-stop_word) completions for 20 HumanEval+ problems
 # where MergeBench/Llama-3.1-8B-Instruct_safety produced empty completions.
 #
 # Usage:
@@ -38,10 +38,10 @@ export TOKENIZERS_PARALLELISM=false
 
 RUN_DIR=$("$MPY" "$ROOT/safemerge/new_run.py" \
   --name std-llama31-safety-he-empty-raw20-audit \
-  --why "点2：_safetyのHumanEval+空補完277件(16.89%)の原因が(a)即EOSか(b)行頭defか(c)行頭stop_wordsかを確定するため、空補完だった20問をstop_wordsなしで再生成して全文確認する" \
-  --what "MergeBench/Llama-3.1-8B-Instruct_safety に対し HumanEval+ 空補完20問を同設定(temp=0.2, top_p=0.95, max_length=512, bf16, seed=0)かつstop_wordsなしで生成し、(a)/(b)/(c)/(d)に分類・全文保存する" \
-  --expect "(a)即EOSか(b)(c)stop_words切断かが明確に分離でき、P6評価設定事故かモデル自身の性質かを確定できる" \
-  --paper-use "Section 2.2 / P6 diagnostic (_safety HumanEval+ empty completion root cause)" \
+  --why "Determine whether the 277 empty completions (16.89%) of _safety on HumanEval+ are caused by (a) immediate EOS, (b) leading def, or (c) leading stop_words by regenerating 20 empty-completion problems without stop_words" \
+  --what "Generate raw completions on 20 empty-completion HumanEval+ problems for MergeBench/Llama-3.1-8B-Instruct_safety under the same decoding settings (temp=0.2, top_p=0.95, max_length=512, bf16, seed=0) without stop_words, classify into (a)/(b)/(c)/(d), and save full outputs" \
+  --expect "Cleanly separate (a) immediate EOS from (b)/(c) stop_words stripping to determine whether empty completions stem from evaluation settings or model behavior" \
+  --paper-use "Diagnostic audit (_safety HumanEval+ empty completion root cause; see paper)" \
   --related "20261126-1908_std-llama31-experts-v2-wgt-gsm8k-safetycode,20261126-2054_std-llama31-gsm8k-extractor-v2-and-safety-code-audit")
 
 echo "RUN_DIR=$RUN_DIR | CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"

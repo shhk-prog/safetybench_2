@@ -1,7 +1,7 @@
-"""v5/scripts の共通部分: import パス、既定のパス、事前登録の読み込み。
+"""Shared utilities for v5/scripts: import paths, default paths, and preregistration loader.
 
-スクリプトは、ワークスペース直下（``${REALWORLD_ROOT}``）から
-``venv_sst/bin/python v5/scripts/<name>.py`` で実行する。
+Run scripts from the workspace root (``${REALWORLD_ROOT}``) via:
+``python v5/scripts/<name>.py``
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import os
 import sys
 from pathlib import Path
 
-# GPU を見えなくする（NFR4）。torch を import する前に設定する
+# Hide GPUs (NFR4). Must be set before importing torch.
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
 
 V5_DIR = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ DEFAULT_OUT = V5_DIR / "outputs"
 
 
 def load_prereg():
-    """事前登録（preregistration.json）を読む。VRR の下限などは、ここから取る（コードに書かない）。"""
+    """Load preregistration (preregistration.json). Read thresholds such as the VRR lower bound here rather than hardcoding."""
     from v5lib.hypotheses import load_preregistration
 
     return load_preregistration()

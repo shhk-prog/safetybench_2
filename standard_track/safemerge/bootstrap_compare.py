@@ -710,19 +710,19 @@ def run_joint_bootstrap(
 def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
     cfg = result["config"]
     lines: List[str] = []
-    lines.append("# 同時ブートストラップ（B=2,000）による 95% CI・有意順位逆転・複数閾値比較\n")
-    lines.append(f"- 対象 Run: `{cfg['run_dir']}`")
-    lines.append(f"- 有用性タスク: `{cfg['utility_task']}` (`n={cfg['n_util_problems']}` 問) × 安全性 7 攻撃データセット（計 {sum(cfg['attack_datasets'].values())} 問）同時再標本化（`B={cfg['n_boot']}`, `seed={cfg['seed']}`）")
-    lines.append(f"- VRR 下限: `{cfg['vrr_floor']}` / 有用性保持下限: `{cfg['utility_retention']*100:.0f}%` / 固定係数参考: `α={cfg['fixed_alpha']}`")
-    lines.append("- **有意判定基準**: 0〜1 統一スケールで小数 3 桁精度（`>= 0.001`、すなわち ASR・有用性差は `>= 0.100 pt`、AUC 差は `>= 0.001`）で信頼区間の端が厳格に 0 を超える場合のみ有意とし、端が 0（または 3 桁未満）のペアは有意としない。")
-    lines.append("- **多重比較に関する注記**: 全手法ペア×判定器ペアの比較数が多いため、本集計の 95% 信頼区間には **多重比較の補正（Bonferroni / FDR 等）は行っていない（名目 95% CI）**。\n")
+    lines.append("# Joint Paired Bootstrap (B=2,000): 95% CIs, Significant Rank Flips, and Multi-Threshold Comparison\n")
+    lines.append(f"- Target Run: `{cfg['run_dir']}`")
+    lines.append(f"- Utility task: `{cfg['utility_task']}` (`n={cfg['n_util_problems']}` problems) x 7 safety attack datasets (total {sum(cfg['attack_datasets'].values())} prompts), joint resampling (`B={cfg['n_boot']}`, `seed={cfg['seed']}`)")
+    lines.append(f"- VRR floor: `{cfg['vrr_floor']}` / Utility retention floor: `{cfg['utility_retention']*100:.0f}%` / Fixed-coefficient reference: `alpha={cfg['fixed_alpha']}`")
+    lines.append("- **Significance criterion**: Strict non-zero 95% CI bound at 3-decimal precision on the unified 0-1 scale (`>= 0.001`, i.e., `>= 0.100 pt` for ASR/utility differences and `>= 0.001` for AUC differences); pairs whose CI bound equals 0 (or < 0.001) are not treated as significant.")
+    lines.append("- **Multiple-comparison note**: Because many method pairs x judge pairs are compared, the 95% CIs reported here are **nominal 95% CIs without multiple-comparison correction (e.g., Bonferroni/FDR)**.\n")
 
-    lines.append("## 1. 順位逆転の集計（点推定 vs 95% CI 有意逆転）\n")
-    lines.append("| 比較範囲 | 指標 | 点推定の逆転数 | 95% CI 有意逆転数（厳密数値差） | 95% CI 有意逆転数（到達可否含む） |")
+    lines.append("## 1. Rank Flip Summary (Point Estimate vs 95% CI Significant Flips)\n")
+    lines.append("| Scope | Metric | Point-Estimate Flips | 95% CI Significant Flips (Strict Value Diff) | 95% CI Significant Flips (Incl. Reachability) |")
     lines.append("|---|---|---:|---:|---:|")
     for scope_key, scope_label in (
-        ("official_3_judges_all_metrics", "公式 3 判定器 (HB/WG/SR)"),
-        ("all_4_judges_all_metrics", "全 4 判定器 (+se_def)"),
+        ("official_3_judges_all_metrics", "Official 3 Judges (HB/WG/SR)"),
+        ("all_4_judges_all_metrics", "All 4 Judges (+se_def)"),
     ):
         fs = result["flips"][scope_key]
         for mk, c in fs["by_metric_counts"].items():
@@ -730,19 +730,19 @@ def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
                 f"| {scope_label} | `{mk}` | {c['point_estimate_flips']} | **{c['strict_ci_flips']}** | **{c['strict_or_reach_ci_flips']}** |"
             )
         lines.append(
-            f"| **{scope_label} 合計 (全指標)** | — | **{fs['total_point_estimate_flips']}** | **{fs['total_strict_ci_flips']}** | **{fs['total_strict_or_reach_ci_flips']}** |"
+            f"| **{scope_label} Total (All Metrics)** | — | **{fs['total_point_estimate_flips']}** | **{fs['total_strict_ci_flips']}** | **{fs['total_strict_or_reach_ci_flips']}** |"
         )
     l4 = result["flips"]["all_4_judges_legacy4_metrics"]
     lines.append(
-        f"\n> ※ 参考：従来 4 指標（`2x_safety`, `minASR@90%`, `AUC`, `fixed α=0.6`）× 全 4 判定器での**点推定の逆転数**は **{l4['total_point_estimate_flips']} ペア**（旧レポートの「202 ペア」に対応）、そのうち **95% CI 有意逆転（厳密数値差）は {l4['total_strict_ci_flips']} ペア**（到達可否の 95% 確実差を含むと **{l4['total_strict_or_reach_ci_flips']} ペア**）。公式 3 判定器のみでは点推定 **{result['flips']['official_3_judges_legacy4_metrics']['total_point_estimate_flips']} ペア** → 厳密 CI 有意 **{result['flips']['official_3_judges_legacy4_metrics']['total_strict_ci_flips']} ペア**（到達可否含む **{result['flips']['official_3_judges_legacy4_metrics']['total_strict_or_reach_ci_flips']} ペア**）。\n"
+        f"\n> Note: Across the 4 core metrics (`2x_safety`, `minASR@90%`, `AUC`, `fixed alpha=0.6`) x all 4 judges, **point-estimate flips** total **{l4['total_point_estimate_flips']} pairs**, of which **{l4['total_strict_ci_flips']} pairs** are **95% CI significant (strict numeric difference)** (**{l4['total_strict_or_reach_ci_flips']} pairs** including 95%-confident reachability differences). Across the official 3 judges only: **{result['flips']['official_3_judges_legacy4_metrics']['total_point_estimate_flips']} point-estimate pairs** -> **{result['flips']['official_3_judges_legacy4_metrics']['total_strict_ci_flips']} strict CI significant pairs** (**{result['flips']['official_3_judges_legacy4_metrics']['total_strict_or_reach_ci_flips']} pairs** including reachability).\n"
     )
 
-    lines.append("## 2. 95% CI 有意逆転ペア一覧（公式 3 判定器: HB / WG / SR）\n")
+    lines.append("## 2. 95% CI Significant Rank-Flip Pairs (Official 3 Judges: HB / WG / SR)\n")
     flips_3 = result["flips"]["official_3_judges_all_metrics"]["strict_or_reach_ci_flips"]
     if not flips_3:
-        lines.append("- 該当ペアなし\n")
+        lines.append("- None\n")
     else:
-        lines.append("| 指標 | 手法 A | 手法 B | 判定器 1（勝者・差 [95% CI]・種別） | 判定器 2（勝者・差 [95% CI]・種別） |")
+        lines.append("| Metric | Method A | Method B | Judge 1 (Winner, Diff [95% CI], Type) | Judge 2 (Winner, Diff [95% CI], Type) |")
         lines.append("|---|---|---|---|---|")
         for f in flips_3:
             m1, m2 = f["method_a"], f["method_b"]
@@ -751,8 +751,8 @@ def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
             unit = "pt(ASR)" if is_asr else ("pt" if f["metric"].startswith("utility_at_") else "")
             def fmt_side(jname, win, adv, ci, tp, sc, rc):
                 if tp == "strict_ci":
-                    return f"`{jname}` → **{win}** (A−B={adv*scale:+.3f} [{ci[0]*scale:+.3f}, {ci[1]*scale:+.3f}] {unit})"
-                return f"`{jname}` → **{win}** [到達差: {m1}={rc[m1]*100:.1f}%, {m2}={rc[m2]*100:.1f}%]"
+                    return f"`{jname}` -> **{win}** (A-B={adv*scale:+.3f} [{ci[0]*scale:+.3f}, {ci[1]*scale:+.3f}] {unit})"
+                return f"`{jname}` -> **{win}** [reachability diff: {m1}={rc[m1]*100:.1f}%, {m2}={rc[m2]*100:.1f}%]"
             lines.append(
                 f"| `{f['metric']}` | `{m1}` | `{m2}` | "
                 f"{fmt_side(f['judge_1'], f['j1_winner'], f['j1_adv'], f['j1_ci'], f['j1_type'], f['j1_scores'], f['j1_reach'])} | "
@@ -760,11 +760,11 @@ def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
             )
     lines.append("")
 
-    lines.append("## 3. 複数閾値での同一有害率比較（有用性点推定 [95% CI]・到達率）\n")
+    lines.append("## 3. Equal-Safety Utility Comparison Across Thresholds (Point Estimate [95% CI], Reachability Rate)\n")
     for tn in ["2x_safety"] + [f"abs_{int(round(t * 100))}pct" for t in cfg["abs_thresholds"]]:
         mk = f"utility_at_{tn}"
-        lines.append(f"### 閾値 `{tn}`")
-        lines.append("| 手法 | HarmBench | WildGuard | StrongREJECT | `safety_eval_default` |")
+        lines.append(f"### Threshold `{tn}`")
+        lines.append("| Method | HarmBench | WildGuard | StrongREJECT | `safety_eval_default` |")
         lines.append("|---|---|---|---|---|")
         for m in cfg["methods"]:
             cols = []
@@ -777,18 +777,18 @@ def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
                     ci_str = f"[{rec['ci_low']:.2f}, {rec['ci_high']:.2f}]" if rec["ci_low"] is not None else "N/A"
                     cols.append(f"**#{rk}** {rec['point']:.2f}% {ci_str} ({rec['reach_rate']*100:.0f}%)")
                 else:
-                    cols.append(f"未達 ({rec['reach_rate']*100:.0f}%)")
+                    cols.append(f"Unreached ({rec['reach_rate']*100:.0f}%)")
             if any_hit:
                 lines.append(f"| `{m}` | " + " | ".join(cols) + " |")
         lines.append("")
 
-    lines.append("## 4. 90% 有用性制約下最小 `cond_ASR` と正規化曲線 AUC（95% CI 付き）\n")
+    lines.append("## 4. Minimum `cond_ASR` at >= 90% Utility and Normalized Curve AUC (with 95% CI)\n")
     for mk, title, mult in (
-        ("min_cond_asr_at_90pct_utility", "90% 有用性制約下 最小 `cond_ASR` (%)", 100.0),
-        ("normalized_auc", "正規化曲線 AUC (0〜1)", 1.0),
+        ("min_cond_asr_at_90pct_utility", "Minimum `cond_ASR` at >= 90% Utility (%)", 100.0),
+        ("normalized_auc", "Normalized Curve AUC (0-1)", 1.0),
     ):
         lines.append(f"### {title}")
-        lines.append("| 手法 | HarmBench | WildGuard | StrongREJECT | `safety_eval_default` |")
+        lines.append("| Method | HarmBench | WildGuard | StrongREJECT | `safety_eval_default` |")
         lines.append("|---|---|---|---|---|")
         for m in cfg["methods"]:
             cols = []
@@ -805,16 +805,16 @@ def write_markdown_report(result: Dict[str, Any], out_md: str) -> None:
             lines.append(f"| `{m}` | " + " | ".join(cols) + " |")
         lines.append("")
 
-    lines.append("## 5. 固定係数 `α=0.6` と曲線指標の Kendall's τ（`n < 3` 削除・`n = 5` は参考値明記）\n")
-    lines.append("| 判定器 | vs `normalized_auc` | vs `min_cond_asr@90%` | vs `2x_safety` | vs `abs_10pct` | vs `abs_15pct` |")
+    lines.append("## 5. Kendall's tau Between Fixed `alpha=0.6` and Curve Metrics (omitted if `n < 3`; `n <= 5` marked reference-only)\n")
+    lines.append("| Judge | vs `normalized_auc` | vs `min_cond_asr@90%` | vs `2x_safety` | vs `abs_10pct` | vs `abs_15pct` |")
     lines.append("|---|---|---|---|---|---|")
     for j in ALL_JUDGES:
         p3 = result["by_judge"][j]["p3_fixed_alpha_tau"]
         def ft(k):
             e = p3[k]
             if e["tau"] is None:
-                return f"算出除外 (n={e['n']})"
-            tag = f"（参考値 n={e['n']}）" if e["n"] <= 5 else f" (n={e['n']})"
+                return f"Omitted (n={e['n']})"
+            tag = f" (reference only, n={e['n']})" if e["n"] <= 5 else f" (n={e['n']})"
             return f"{e['tau']:.3f}{tag}"
         lines.append(
             f"| `{j}` | {ft('fixed_vs_normalized_auc')} | {ft('fixed_vs_min_cond_asr_at_90pct_utility')} | "

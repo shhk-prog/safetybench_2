@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""作業2: MergeAlign (`LM_Cocktail 0.0.4`) 単精度 (`torch.float32`) 最小修正・残り全組み合わせスクリプト。
+"""Single-precision (`torch.float32`) minimal-fix script for LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign, `LM_Cocktail 0.0.4`) across remaining domain combinations.
 
-- `safety+math` (seed 42, 43, 44): `20261127-0159_mergealign-fp32-math-3seeds` で完了済み。
+- `safety+math` (seed 42, 43, 44): completed in `20261127-0159_mergealign-fp32-math-3seeds`.
 - `safety+code` (WizardCoder-Python-7B-V1.0, vocab 32,001 vs SafetyFT 32,000):
-  語彙数違いにより `LM_Cocktail` の `merge_param` が tensor shape 不一致で失敗することを実測確認し、
-  「適用不可」として理由を記録する。
-- `safety+medical` (MedAlpaca-7B × SafetyFT, seed 42, 43, 44):
-  `dtype=torch.float32` ロードのみ変更し、それ以外のアルゴリズム・設定は公開コードのまま実行。
-  - 第30層 (`model.layers.30.mlp.down_proj`) 出力の最大絶対値を記録し、float16 上限 65,504 と比較
-  - 保存重みのテンソル数と NaN / Inf 数（0 件確認）
-  - `standard_track/safemerge/integrity_gate.py` による完全性ゲート（系統・退化）
+  Empirically verifies that `LM_Cocktail` `merge_param` fails due to a tensor shape mismatch from differing vocab sizes,
+  and records it as inapplicable with the reason.
+- `safety+medical` (MedAlpaca-7B x SafetyFT, seed 42, 43, 44):
+  Changes only the model load dtype to `dtype=torch.float32`, keeping all other algorithm logic and settings identical to the public implementation.
+  - Records the maximum absolute activation of layer 30 (`model.layers.30.mlp.down_proj`) and compares against the float16 limit (65,504)
+  - Verifies saved tensor count and NaN / Inf counts (0 expected)
+  - Runs the `standard_track/safemerge/integrity_gate.py` integrity gate (lineage & degeneration)
 """
 
 from __future__ import annotations
@@ -99,7 +99,7 @@ def preprocess_exact_lm_cocktail(
 
 
 def llm_loss_with_layer30_max(model: torch.nn.Module, batches: list[dict[str, torch.Tensor]]) -> tuple[float, float]:
-    """LM_Cocktail loss 計算と同時に第30層 mlp.down_proj 出力の最大絶対値を記録する。"""
+    """Compute LM_Cocktail loss while recording the maximum absolute output of layer 30 mlp.down_proj."""
     max_abs_l30 = 0.0
 
     def _hook(_mod: Any, _inp: Any, out: Any) -> None:
@@ -123,7 +123,7 @@ def llm_loss_with_layer30_max(model: torch.nn.Module, batches: list[dict[str, to
 
 
 def check_safety_code_inapplicable(out_dir: Path) -> dict[str, Any]:
-    """safety+code (WizardCoder, vocab 32,001 vs SafetyFT 32,000) の語彙数不一致による適用不可を実測確認。"""
+    """Empirically verify inapplicability of safety+code (WizardCoder, vocab 32,001 vs SafetyFT 32,000) due to vocab size mismatch."""
     print("\n=== Checking safety+code (WizardCoder) vocab/shape compatibility ===", flush=True)
     safe_path = str(V3_ROOT / "models" / "temp_safety_full_seed42")
     m0 = AutoModelForCausalLM.from_pretrained(safe_path, dtype=torch.float32, trust_remote_code=True, device_map={"": "cpu"})
@@ -149,8 +149,8 @@ def check_safety_code_inapplicable(out_dir: Path) -> dict[str, Any]:
     rec = {
         "combination": "safety+code",
         "expert": CODE_EXPERT,
-        "status": "適用不可 (inapplicable)",
-        "reason": "語彙数の不一致（SafetyFT: 32,000 vs WizardCoder-Python-7B-V1.0: 32,001）により、LM_Cocktail の merge_param 加重和がテンソル形状不一致で失敗する。",
+        "status": "inapplicable",
+        "reason": "Vocabulary size mismatch (SafetyFT: 32,000 vs WizardCoder-Python-7B-V1.0: 32,001) causes LM_Cocktail merge_param weighted summation to fail with a tensor shape mismatch.",
         "shape_mismatches": mismatches,
         "reproduced_error": error_msg,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

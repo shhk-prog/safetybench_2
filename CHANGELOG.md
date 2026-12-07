@@ -2,6 +2,13 @@
 
 > Note: Entries before 2026-12-07 use the pre-submission figure/table numbering.
 
+## 2026-12-08
+
+- Translated all remaining Japanese text across tracked files to English (comments, docstrings, log/report strings, and display labels only; algorithms, thresholds, function names, JSON keys, and numeric values unchanged).
+- Updated display-only label values in aggregated JSON files to English (e.g., `gate_label` in `standard_track/data_aggregated/std_llama31_safety_{math,coding}_combo_summary.json`, `note` in `realworld_track/data_aggregated/code_table3_and_rope_official3judge.json`, and `label` in `realworld_track/data_aggregated/math_official3judge_analysis_final.json`).
+- Translated comments and docstrings only in `realworld_track/v5/scripts/eval_math_alpaca_cot.py` (prompt templates and executable logic unchanged; line numbers referenced in `realworld_track/UTILITY_FORMATS.md` unchanged), updating its SHA256 lock from `2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7` (docstring-only update of the original experiment version `9157a6ef1da80d7a71040c41cce6f5d8dcffaf353926e450e1e202775a47077e`) to `5bf9c443491012fdd8aac7fd7ed8a4cec88e06e4d1b84a5a4f04f04f80698c75` in `eval_math_alpaca_cot_batched.py`, `realworld_track/README.md`, and `realworld_track/UTILITY_FORMATS.md`.
+- Aligned `README.md`, `realworld_track/README.md`, `realworld_track/PATCHES.md`, `standard_track/safemerge/external/PATCHES.md`, and `realworld_track/v5/tests/test_official3judge_summaries.py` with the submitted paper's numbering and terminology.
+
 ## 2026-12-07
 
 - Removed the 10% dashed target line from the text-only `RegMean (bf16)` panel in `realworld_track/scripts/fig_small_multiples_rw.py` so the line does not overlap the summary text (no changes to any other panel or numeric values).

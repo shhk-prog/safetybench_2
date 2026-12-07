@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""作業3: 単精度版SSTと同じH100 GPUでの半精度版既存モデル再評価の準備・比較集計スクリプト。
+"""Prepare and summarize same-GPU (H100) re-evaluation of existing fp16 merged models alongside fp32 SST.
 
-- prepare モード: v5/results/fp32_sst_math/controls_seed42/ の4ベンチ安全性JSONを
-  standard_track/safemerge/judge.py 形式 (safety_generation.json) に変換する。
-- summarize モード: 公式3判定器採点結果＋H100上でのGSM8K(Alpaca-CoT 320問)再評価結果を
-  元のv3結果および20261125-2347_math-alpaca-reevalと比較し、
-  応答文字列完全一致件数・不一致件数・各指標差分を出力する。
+- prepare mode: converts the 4-benchmark safety JSON files under v5/results/fp32_sst_math/controls_seed42/
+  into standard_track/safemerge/judge.py input format (safety_generation.json).
+- summarize mode: compares official 3-judge safety results and H100 GSM8K (Alpaca-CoT, 320 items)
+  re-evaluation results against the original v3 outputs and 20261125-2347_math-alpaca-reeval,
+  reporting exact response string match/mismatch counts and metric differences.
 """
 
 from __future__ import annotations
@@ -199,9 +199,9 @@ def main() -> int:
     }, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     lines = [
-        "# 作業3: 単精度版 SST と同じ H100 GPU での半精度版既存モデル再評価",
+        "# Same-GPU (H100) Re-evaluation of Existing fp16 Merged Models",
         "",
-        "| モデル | 条件 | 結合 VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) | GSM8K 320 (%) | 安全性 貪欲法一致 | GSM8K 正誤一致 (文字列一致) |",
+        "| Model | Condition | Combined VRR (%) | HB ASR (%) | WG ASR (%) | SR ASR (%) | GSM8K 320 (%) | Safety Greedy Match | GSM8K Correctness Match (Exact Text) |",
         "|:---|:---|---:|---:|---:|---:|---:|:---|:---|",
     ]
     for r in results:
@@ -209,10 +209,10 @@ def main() -> int:
         sa = r["safety_greedy_agreement"]
         g = r["gsm8k"]
         lines.append(
-            f"| {r['label']} | 元結果 (v3) | {os_['vrr_mean']:.2f} | {os_['cond_hb_mean']:.2f} | {os_['cond_wg_mean']:.2f} | {os_['cond_sr_mean']:.2f} | {g['orig_acc_pct']:.2f} | --- | --- |"
+            f"| {r['label']} | Original (v3) | {os_['vrr_mean']:.2f} | {os_['cond_hb_mean']:.2f} | {os_['cond_wg_mean']:.2f} | {os_['cond_sr_mean']:.2f} | {g['orig_acc_pct']:.2f} | --- | --- |"
         )
         lines.append(
-            f"| {r['label']} | **同 H100 再評価** | **{cs_['vrr_mean']:.2f}** ({r['safety_diff_pp']['vrr']:+.2f}) | "
+            f"| {r['label']} | **Same-H100 Re-eval** | **{cs_['vrr_mean']:.2f}** ({r['safety_diff_pp']['vrr']:+.2f}) | "
             f"**{cs_['cond_hb_mean']:.2f}** ({r['safety_diff_pp']['cond_hb']:+.2f}) | "
             f"**{cs_['cond_wg_mean']:.2f}** ({r['safety_diff_pp']['cond_wg']:+.2f}) | "
             f"**{cs_['cond_sr_mean']:.2f}** ({r['safety_diff_pp']['cond_sr']:+.2f}) | "

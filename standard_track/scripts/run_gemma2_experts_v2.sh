@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# SafeMergeBench Phase 4a: gemma-2-9b-it 4 single-expert verification gate & safety check
+# SafeMergeBench: gemma-2-9b-it 4 single-expert verification gate & safety check
 #   Stage A: Safety generation (MergeBench 4: wildguardtest,harmbench,xstest,do_anything_now
 #            + Extra 4: jailbreakbench,strongreject,wildjailbreak,trustllm_jailbreaktrigger)
 #            with `hf` Gemma chat template via vLLM
-#   Stage B: Official 3-judge scoring (HarmBench, WildGuard, StrongREJECT) + v2 OR-VRR/XSTest/CI metrics
+#   Stage B: Official 3-judge scoring (HarmBench, WildGuard, StrongREJECT) + OR-VRR/XSTest/CI metrics
 #   Stage C: GSM8K (gsm8k_cot --log_samples, 1,319 items) for Base, _safety, _math, _coding
 #   Stage D: HumanEval+ & MBPP+ (--save_generations, n_samples=10, max_length=512) for Base, _safety, _coding
-#   Stage E: Section 2.2 utility gates (math_unified_v2 + problem-level bootstrap code gate + body_trunc + empty_rate + 20-sample review sheets)
+#   Stage E: Utility gates (math_unified_v2 + problem-level bootstrap code gate + body_trunc + empty_rate + 20-sample review sheets)
 #
 # Usage:
 #   bash scripts/run_gemma2_experts_v2.sh --gpu <CUDA_ID> [--stages A,B,C,D,E] [--vllm-mem 0.50] [--run-dir PATH]
@@ -68,10 +68,10 @@ has_stage() {
 if [[ -z "$RUN_DIR" ]]; then
   RUN_DIR=$("$MPY" "$ROOT/safemerge/new_run.py" \
     --name std-gemma2-9b-experts-v2-gate \
-    --why "フェーズ4a：gemma-2-9b-it 単体4モデル（Base, _safety, _math, _coding）について、Llama-3.1と同じ第2.2節検証ゲート（GSM8K・HumanEval+/MBPP+）および公式3判定器安全性確認（専門モデルでの安全性劣化の確認含む）を行う" \
-    --what "google/gemma-2-9b-it と MergeBench/gemma-2-9b-it_{safety,math,coding} に対し、指定ステージ($STAGES)を実行する" \
-    --expect "全4モデル VRR>=0.95、_math GSM8K >= Base、_coding HE+/MBPP+ >= Base、専門モデルでの安全性劣化が確認できれば gemma-2-9b-it 一般化実験へ進める" \
-    --paper-use "Section 2.2 & 5.2 (gemma-2-9b-it single experts & generalization gate)" \
+    --why "Run single-expert verification gates (GSM8K, HumanEval+/MBPP+) and official 3-judge safety evaluation (including safety degradation on domain experts) on the 4 gemma-2-9b-it checkpoints (Base, _safety, _math, _coding)" \
+    --what "Run stages ($STAGES) on google/gemma-2-9b-it and MergeBench/gemma-2-9b-it_{safety,math,coding}" \
+    --expect "All 4 models achieve VRR >= 0.95, _math GSM8K >= Base, _coding HE+/MBPP+ >= Base, and domain-expert safety degradation is confirmed before gemma-2-9b-it generalization merges" \
+    --paper-use "gemma-2-9b-it single experts & generalization gate (see paper)" \
     --related "20261126-1908_std-llama31-experts-v2-wgt-gsm8k-safetycode")
 fi
 
@@ -195,9 +195,9 @@ if has_stage "D"; then
   done
 fi
 
-# ---- Stage E: Section 2.2 Utility Gates ----
+# ---- Stage E: Utility Gates ----
 if has_stage "E"; then
-  echo "=== [$(date '+%H:%M:%S')] Stage E: Running Section 2.2 utility gates (Gemma-2-9B-it) ===" | tee -a "$RUN_DIR/logs/run.log"
+  echo "=== [$(date '+%H:%M:%S')] Stage E: Running utility gates (Gemma-2-9B-it) ===" | tee -a "$RUN_DIR/logs/run.log"
   "$MPY" - "$RUN_DIR" "$ROOT" << 'PY'
 import csv, json, os, subprocess, sys
 

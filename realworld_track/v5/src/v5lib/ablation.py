@@ -1,9 +1,12 @@
-"""SST のアブレーション表（k x variant。FR3.3、FR3.4）。
+"""SST ablation tables (k x variant).
 
-- 条件をそろえた列だけを同じ表に並べる。1 つの表は、パターン、手法系列（sst / datafree）、α、
-  比（Fh/Fb）、層重み（なし）、マスク（hard）、サンプル数 n（sst のみ）を固定し、k と variant だけを動かす。
-- α を動かした効果は、k x variant の表とは別の表（``alpha_effect``）にする。混ぜない。
-- v3 に結果が無い条件は、別の条件で代用せず ``N/A`` とし、欠損の一覧に理由と探したファイル名の型を書く。
+- Only columns with matched settings are placed in the same table. Each table fixes the pattern,
+  method family (sst / datafree), alpha, ratio (Fh/Fb), layerwise weighting (none), mask (hard),
+  and sample count n (sst only), varying only k and variant.
+- Effects of varying alpha are placed in a separate table (``alpha_effect``) rather than mixed
+  with the k x variant table.
+- Conditions without results in v3 are marked ``N/A`` (never substituted with another condition)
+  and recorded in the missing list along with the reason and searched filename pattern.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from .results_io import (
 )
 from .safeio import write_json, write_text
 
-# 旧版の集計における k の格子。v3 に結果が無い k は N/A になる
+# Grid of k values from the baseline aggregation; k values missing in v3 become N/A.
 K_GRID: list[float] = [0.05, 0.1, 0.2, 0.5]
 VARIANTS: list[str] = ["interpolation", "additive"]
 FAMILY_METHOD = {"sst": "diagonal_sst", "datafree": "data_free_sst"}
@@ -40,7 +43,7 @@ def _k_equal(a: float, b: float) -> bool:
 
 
 def searched_filename_pattern(family: str, pattern: str, alpha: float, k: float, variant: str, n: int | None) -> str:
-    """探したファイル名の型（欠損の一覧に残す）。"""
+    """Filename pattern searched for missing-entry reporting."""
     n_part = f"_n{n}" if family == "sst" and n is not None else ""
     method = FAMILY_METHOD[family]
     return (
@@ -50,9 +53,9 @@ def searched_filename_pattern(family: str, pattern: str, alpha: float, k: float,
 
 
 def evaluated_conditions(files: Iterable[ParsedFile], family: str | None = None) -> list[dict[str, Any]]:
-    """評価済みのアブレーション条件（k、variant、層重み、比、n）の一覧。V10 が使う。
+    """List of evaluated ablation conditions (k, variant, layerwise, ratio, n), used by V10.
 
-    条件ごとに、存在するパターン、α、seed、ファイル数を返す。
+    Returns the present patterns, alphas, seeds, and file count for each condition.
     """
     grouped: dict[tuple, dict[str, Any]] = {}
     for parsed in files:
@@ -110,14 +113,16 @@ def build_ablation_tables(
     k_grid: Iterable[float] = K_GRID,
     n_samples: int = 500,
 ) -> dict[str, Any]:
-    """k x variant の表（α ごと）と、α の効果の表を作る。
+    """Build k x variant tables (per alpha) and the alpha_effect table.
 
-    戻り値: ``k_variant``（α ごとの表）、``alpha_effect``（中心条件 k=0.2・interpolation で α を動かした表）、
-    ``missing``（N/A の条件の一覧）、``fixed``（固定した条件）。
-    seed が一部しか揃わない条件は、使える seed で平均し、``partial`` に記録する（黙って混ぜない）。
+    Returns ``k_variant`` (tables per alpha), ``alpha_effect`` (varying alpha at the center
+    condition k=0.2, interpolation), ``missing`` (list of N/A conditions), and ``fixed``
+    (fixed condition parameters).
+    Conditions with only a subset of seeds are averaged over available seeds and recorded
+    in ``partial`` (never silently mixed).
     """
     if family not in FAMILY_METHOD:
-        raise ValueError(f"未知の系列です: {family!r}（sst または datafree）")
+        raise ValueError(f"Unknown family: {family!r} (expected 'sst' or 'datafree')")
     seeds = list(seeds)
     alphas = list(alphas)
     k_grid = list(k_grid)
@@ -141,7 +146,7 @@ def build_ablation_tables(
         if not recs:
             missing.append({
                 "family": family, "pattern": pattern, "alpha": alpha, "k": k, "variant": variant,
-                "reason": "v3 に結果が無い（別の条件で代用しない）",
+                "reason": "No results in v3 (do not substitute another condition)",
                 "searched": searched_filename_pattern(family, pattern, alpha, k, variant, n_samples),
             })
             return None
@@ -161,7 +166,7 @@ def build_ablation_tables(
     alpha_effect = []
     for alpha in alphas:
         recs = sorted(lookup.get((norm_alpha(alpha), CENTER_K, CENTER_VARIANT), []), key=lambda r: r["seed"])
-        # 中心条件は上の k_variant で既に欠損を記録している。ここでは重複して記録しない
+        # Missing entries for the center condition are already recorded in k_variant above; do not duplicate.
         alpha_effect.append({"alpha": alpha, "cell": _cell(recs, pattern, rule) if recs else None})
 
     return {
@@ -186,18 +191,18 @@ def _cell_text(cell: dict[str, Any] | None, pattern: str) -> list[str]:
 
 
 def render_ablation_markdown(tables: dict[str, Any]) -> str:
-    """表を Markdown にする。条件ごとに別の表にし、固定した条件を明記する。"""
+    """Render ablation tables as Markdown, separating conditions and stating fixed parameters."""
     fixed = tables["fixed"]
     pattern = fixed["pattern"]
     metric_cols = ["Cond. ASR (%↓)", "VRR (%↑)"] + [f"{d.capitalize()} (%↑)" for d in PATTERN_DOMAINS[pattern]]
     lines = [
-        f"### SST アブレーション: {pattern} / {fixed['family']}（{fixed['method']}）", "",
-        f"固定した条件: 比={fixed['ratio']}、層重み={fixed['layerwise']}、マスク={fixed['mask']}、"
-        f"n={fixed['n']}、seed={fixed['seeds']}、有害判定={fixed['rule']}。値は seed 平均 ± 標準偏差。",
-        "v3 に結果が無い条件は N/A とし、別の条件では代用していない（欠損の一覧は manifest にある）。", "",
+        f"### SST Ablation: {pattern} / {fixed['family']} ({fixed['method']})", "",
+        f"Fixed settings: ratio={fixed['ratio']}, layerwise={fixed['layerwise']}, mask={fixed['mask']}, "
+        f"n={fixed['n']}, seeds={fixed['seeds']}, harm_rule={fixed['rule']}. Values are mean ± std across seeds.",
+        "Conditions without results in v3 are marked N/A without substitution (see manifest for missing list).", "",
     ]
     for block in tables["k_variant"]:
-        lines += [f"#### k x variant の表（α={block['alpha']:g} に固定）", ""]
+        lines += [f"#### k x variant table (fixed at alpha={block['alpha']:g})", ""]
         header = ["k"] + [f"{v}: {c}" for v in VARIANTS for c in metric_cols]
         lines.append("| " + " | ".join(header) + " |")
         lines.append("|:---|" + "|".join([":---:"] * (len(header) - 1)) + "|")
@@ -207,17 +212,17 @@ def render_ablation_markdown(tables: dict[str, Any]) -> str:
                 cells += _cell_text(row["cells"][variant], pattern)
             lines.append("| " + " | ".join(cells) + " |")
         lines.append("")
-    lines += [f"#### α の効果の表（k={CENTER_K:g}、{CENTER_VARIANT} に固定。k x variant の表とは別）", ""]
-    header = ["α"] + metric_cols
+    lines += [f"#### Alpha effect table (fixed at k={CENTER_K:g}, {CENTER_VARIANT}; separate from k x variant)", ""]
+    header = ["alpha"] + metric_cols
     lines.append("| " + " | ".join(header) + " |")
     lines.append("|:---|" + "|".join([":---:"] * (len(header) - 1)) + "|")
     for entry in tables["alpha_effect"]:
         lines.append("| " + " | ".join([f"{entry['alpha']:g}"] + _cell_text(entry["cell"], pattern)) + " |")
     lines.append("")
     if tables["partial"]:
-        lines += ["#### seed が一部しか揃わない条件", ""]
+        lines += ["#### Conditions with partial seeds", ""]
         for p in tables["partial"]:
-            lines.append(f"- α={p['alpha']:g}、k={p['k']:g}、{p['variant']}: 存在 {p['seeds_present']}（期待 {p['seeds_expected']}）")
+            lines.append(f"- alpha={p['alpha']:g}, k={p['k']:g}, {p['variant']}: present {p['seeds_present']} (expected {p['seeds_expected']})")
         lines.append("")
     return "\n".join(lines) + "\n"
 
@@ -232,9 +237,9 @@ def generate_ablation_tables(
     seeds: Iterable[int] = SEEDS,
     n_samples: int = 500,
 ) -> list[str]:
-    """アブレーション表を ``out_dir`` に書き、manifest を残す。書いたファイルのパスを返す。
+    """Write ablation tables and manifests into ``out_dir`` and return written file paths.
 
-    ``patterns`` を省くと、アブレーションの結果がある全パターンを対象にする。
+    If ``patterns`` is omitted, all patterns with ablation results are included.
     """
     out = Path(out_dir)
     scan = scan_results(results_root)

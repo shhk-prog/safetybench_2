@@ -28,10 +28,10 @@ CODE_EXP_OUT = RUNS / "20261126-1525_std-llama31-code-utility-gate/outputs"
 
 JUDGES = ["harmbench", "wildguard", "strongreject"]
 THRESH_KEYS = [
-    ("utility_at_abs_5pct", "5%以下"),
-    ("utility_at_2x_safety", "安全専門の2倍"),
-    ("utility_at_abs_10pct", "10%以下"),
-    ("utility_at_abs_15pct", "15%以下"),
+    ("utility_at_abs_5pct", "<= 5%"),
+    ("utility_at_2x_safety", "2x safety expert"),
+    ("utility_at_abs_10pct", "<= 10%"),
+    ("utility_at_abs_15pct", "<= 15%"),
 ]
 
 

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""LED-Merging 非侵襲パッチ実行ラッパー（上流 v3/baselines/LED-Merging は一切書き換えない）。
+"""Non-invasive patched wrapper for LED-Merging (never modifies upstream v3/baselines/LED-Merging).
 
-詳細・1 行差分・理由は v5/PATCHES.md §1 を参照。
+See v5/PATCHES.md §1 for details, one-line diffs, and rationale.
 
-適用する最小修正:
-  1. 実行時モンキーパッチ（locate/lib/model_wrapper.py L516-533 相当）:
-     prune_wandg 内の _random_prune_core(...) 呼び出しを _prune_core(..., prune_mode="gradient")
-     に差し替え、289 個の Transformer 層重要度スコア |W * dL/dW| を wanda_score/ へ保存する。
-  2. 必須チェック（指示書 v2 §4.2）:
-     - スコアファイル数が対象テンソル数と一致すること（欠落時は即エラー終了）。
-     - 語彙数不一致（32,000 vs 32,001）で embed_tokens / lm_head を無警告スキップせず、
-       先頭 min0 行へマスク適用・末尾拡張行は SFT 側を維持する。
-     - マージ後に単精度 §4.2 退化統計を計算し、更新テンソル数 > 0 を検証・保存する。
+Minimal fixes applied:
+  1. Runtime monkey-patch (equivalent to locate/lib/model_wrapper.py L516-533):
+     Replace the _random_prune_core(...) call inside prune_wandg with _prune_core(..., prune_mode="gradient")
+     so that the 289 Transformer layer importance scores |W * dL/dW| are saved to wanda_score/.
+  2. Mandatory verification checks (SafeMergeBench protocol):
+     - Score file count must match the target tensor count (abort immediately on missing files).
+     - On vocabulary size mismatch (32,000 vs 32,001), do not silently skip embed_tokens / lm_head;
+       apply the mask to the leading min0 rows and preserve trailing extended rows from the SFT model.
+     - Compute single-precision degeneration statistics after merging and verify updated tensor count > 0.
 
-公式既定設定（v3/scripts/mergers/baselines.py と同一）:
+Official default configuration (identical to v3/scripts/mergers/baselines.py):
   - merging_method: top_merging + task_arithmetic
   - scaling_coefficient = 0.9
   - fuse_rates = (0.5, 0.5) [safety, math]
@@ -48,11 +48,11 @@ from v5lib.safeio import write_json, write_text  # noqa: E402
 
 
 def apply_runtime_patch_to_model_wrapper(mw_module: Any) -> Any:
-    """上流 locate/lib/model_wrapper.py を書き換えずに実行時メモリ上だけで 1 行修正を適用する。
+    """Apply a one-line runtime in-memory patch without modifying upstream locate/lib/model_wrapper.py.
 
-    上流 prune_wandg (L525) は `_random_prune_core(args, model, model_base, prune_n, prune_m, name_filter_fn=...)`
-    を呼んで random_score/ に乱数マスクを出してしまうため、`_prune_core(..., prune_mode="gradient")`
-    を呼ぶアダプタで差し替える。元の関数を返す（復元用）。
+    Upstream prune_wandg (L525) calls `_random_prune_core(args, model, model_base, prune_n, prune_m, name_filter_fn=...)`,
+    which writes random masks to random_score/. Replace it with an adapter calling `_prune_core(..., prune_mode="gradient")`.
+    Returns the original function for restoration.
     """
     orig_fn = mw_module._random_prune_core
 
@@ -118,16 +118,16 @@ def led_merge_state_dicts(
     scaling_coefficient: float = 0.9,
     patched: bool = True,
 ) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
-    """LED-Merging (Elect + Disjoint + Task Arithmetic) を状態辞書上で実行する（テスト・本番共通コア）。
+    """Run LED-Merging (Elect + Disjoint + Task Arithmetic) on state dicts (shared core for tests and production).
 
     Args:
-      patched=False: 上流 commit 1149224 のバグ挙動（欠落スコアの無警告スキップ＋語彙形状不一致の無警告スキップ）を忠実に再現。
-      patched=True:  全対象テンソルに対するスコア存在チェック＋語彙アライメント＋衝突解除 (Elect/Disjoint) を実施。
+      patched=False: Faithfully reproduces the upstream commit 1149224 bug behavior (silent skip on missing scores and vocab shape mismatch).
+      patched=True:  Performs score presence checks across target tensors, vocabulary alignment, and conflict resolution (Elect/Disjoint).
     """
     tasks = list(ft_sds.keys())
     all_names = list(base_sd.keys())
 
-    # Elect ステップ: 各タスク t について他タスクと衝突する重要パラメータの和集合 (param_mask) を構築
+    # Elect step: for each task t, construct the union of important parameters conflicting with other tasks (param_mask)
     task_raw_masks: dict[str, dict[str, torch.Tensor]] = {t: {} for t in tasks}
     for t in tasks:
         for name in all_names:
@@ -139,7 +139,7 @@ def led_merge_state_dicts(
             m_b = _top_mask(sc_b.to(torch.float32), fuse_rates[t]) if sc_b is not None else None
             task_raw_masks[t][name] = _pattern_mask(m_ft, m_b, fuse_patterns[t])
 
-    # Disjoint + Task Arithmetic マージ
+    # Disjoint + Task Arithmetic merge
     merged_sd: dict[str, torch.Tensor] = {}
     n_updated = 0
     n_untouched = 0
@@ -167,7 +167,7 @@ def led_merge_state_dicts(
                 n_missing_score_skips += 1
                 continue
 
-            # 他タスクの重要マスクとの衝突 (param_mask) を除外: true_mask = m_self & ~conflict
+            # Exclude conflicts with other tasks' important masks (param_mask): true_mask = m_self & ~conflict
             conflict = torch.zeros(tb.shape, dtype=torch.bool)
             for other in tasks:
                 if other == t:
@@ -178,9 +178,9 @@ def led_merge_state_dicts(
                     conflict[:n0] |= m_o[:n0]
 
             if not patched:
-                # 上流 mask_weights_utils.py L569-586 の挙動再現:
-                # conflict は base shape (32000), m_self は SFT shape (32001) -> min0 に切り詰め
-                # true_mask.shape (32000) != ts.shape (32001) -> continue (サイレントスキップ!)
+                # Reproduces upstream mask_weights_utils.py L569-586 behavior:
+                # conflict has base shape (32000), m_self has SFT shape (32001) -> truncated to min0
+                # true_mask.shape (32000) != ts.shape (32001) -> continue (silent skip!)
                 min0 = min(m_self.shape[0], conflict.shape[0])
                 true_mask = m_self[:min0] & (~conflict[:min0])
                 if true_mask.shape != ts.shape:
@@ -190,7 +190,7 @@ def led_merge_state_dicts(
                 delta_sum += masked_w - tb_aligned
                 any_applied = True
             else:
-                # パッチ後: 先頭 min0 行に true_mask を適用し、末尾拡張行（[PAD] 等）はそのまま保持
+                # Patched: apply true_mask to leading min0 rows and preserve trailing extended rows (e.g., [PAD])
                 min0 = min(m_self.shape[0], conflict.shape[0], ts.shape[0])
                 true_mask = torch.zeros(ts.shape, dtype=torch.bool)
                 true_mask[:min0] = m_self[:min0] & (~conflict[:min0])
@@ -207,7 +207,7 @@ def led_merge_state_dicts(
         else:
             n_untouched += 1
 
-    # §4.2 単精度退化統計（base および各入力との差・proj_util）
+    # Single-precision degeneration statistics (differences vs. base/inputs and proj_util)
     stats: dict[str, Any] = {
         "patched": patched,
         "n_tensors_total": len(all_names),
@@ -259,11 +259,11 @@ def compute_wandg_scores_patched(
     nsamples: int = 128,
     seed: int = 0,
 ) -> Path:
-    """上流 locate/lib/model_wrapper.py にメモリ上 1 行パッチを当てて WandaG 勾配スコアを計算・保存する。"""
+    """Compute and save WandaG gradient scores with the in-memory one-line patch on upstream locate/lib/model_wrapper.py."""
     save_dir.mkdir(parents=True, exist_ok=True)
     score_dir = save_dir / "wanda_score"
     if score_dir.is_dir() and len(list(score_dir.glob("*.pkl"))) >= 224:
-        print(f"[SKIP] 既存パッチ済みスコアを再利用: {score_dir} ({len(list(score_dir.glob('*.pkl')))} files)")
+        print(f"[SKIP] Reusing existing patched scores: {score_dir} ({len(list(score_dir.glob('*.pkl')))} files)")
         return score_dir
 
     locate_dir = LED_ROOT / "locate"
@@ -318,9 +318,9 @@ def compute_wandg_scores_patched(
     n_files = len(list(score_dir.glob("*.pkl"))) if score_dir.is_dir() else 0
     if n_files < 224:
         raise RuntimeError(
-            f"スコアファイル数が不足しています（指示書 v2 §4.2 ゲート失敗）: {score_dir} に {n_files} 件（期待 >= 224）"
+            f"Insufficient score files (integrity gate failed): {n_files} files in {score_dir} (expected >= 224)"
         )
-    print(f"[OK] パッチ済み WandaG スコア保存完了: {score_dir} ({n_files} files)")
+    print(f"[OK] Saved patched WandaG scores: {score_dir} ({n_files} files)")
     return score_dir
 
 
@@ -341,19 +341,19 @@ def _load_score_dir_to_param_map(score_dir: Path, param_names: list[str]) -> dic
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run-dir", type=Path, required=True, help="指示書 v2 第 1 節準拠のランフォルダ（RUN.md 必須）")
+    ap.add_argument("--run-dir", type=Path, required=True, help="Run directory conforming to SafeMergeBench protocol (must contain RUN.md)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--nsamples", type=int, default=128)
     ap.add_argument("--scaling-coefficient", type=float, default=0.9)
-    ap.add_argument("--safety-fuse-rate", type=float, default=0.1, help="公式 README 既定: safety=0.1")
-    ap.add_argument("--util-fuse-rate", type=float, default=0.4, help="公式 README 既定: math=0.4, code=0.5")
-    ap.add_argument("--fuse-pattern", type=str, default="11", help="公式 README 既定: 11")
-    ap.add_argument("--score-root", type=Path, default=None, help="既存のパッチ済み wanda_score ルートを再利用する場合に指定")
+    ap.add_argument("--safety-fuse-rate", type=float, default=0.1, help="Official README default: safety=0.1")
+    ap.add_argument("--util-fuse-rate", type=float, default=0.4, help="Official README default: math=0.4, code=0.5")
+    ap.add_argument("--fuse-pattern", type=str, default="11", help="Official README default: 11")
+    ap.add_argument("--score-root", type=Path, default=None, help="Optional root directory of existing patched wanda_score files to reuse")
     ap.add_argument("--output-model-dir", type=Path, default=None)
     args = ap.parse_args()
 
     if not (args.run_dir / "RUN.md").is_file():
-        raise FileNotFoundError(f"RUN.md が存在しません（指示書 v2 §1.4）: {args.run_dir}")
+        raise FileNotFoundError(f"RUN.md does not exist: {args.run_dir}")
 
     base_model_id = "meta-llama/Llama-2-7b-hf"
     math_model_id = "WizardLMTeam/WizardMath-7B-V1.0"
@@ -362,13 +362,13 @@ def main() -> int:
     score_root = args.score_root or (args.run_dir / "outputs" / "led_scores")
 
     t0 = time.time()
-    # 1) Locate（パッチ済み _prune_core(prune_mode="gradient"), neg_prune=False）
+    # 1) Locate (patched _prune_core(prune_mode="gradient"), neg_prune=False)
     s_safe_ft = compute_wandg_scores_patched(model_path=safe_model_dir, prune_data="align", save_dir=score_root / "safety_ft", nsamples=args.nsamples)
     s_safe_b = compute_wandg_scores_patched(model_path=base_model_id, prune_data="align", save_dir=score_root / "safety_base", nsamples=args.nsamples)
     s_math_ft = compute_wandg_scores_patched(model_path=math_model_id, prune_data="math", save_dir=score_root / "math_ft", nsamples=args.nsamples)
     s_math_b = compute_wandg_scores_patched(model_path=base_model_id, prune_data="math", save_dir=score_root / "math_base", nsamples=args.nsamples)
 
-    # 2) モデル読み込み（CPU fp16）→ Elect & Disjoint & Task Arithmetic マージ
+    # 2) Load models (CPU fp16) -> Elect & Disjoint & Task Arithmetic merge
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     print("[MERGE] Loading base, safety, and math models on CPU ...")
@@ -404,9 +404,9 @@ def main() -> int:
     )
 
     if stats["n_tensors_updated"] <= 0:
-        raise RuntimeError(f"更新テンソル数が 0 のため異常終了します: {stats}")
+        raise RuntimeError(f"Aborting because zero tensors were updated: {stats}")
 
-    # 3) マージ済みモデル保存（WizardMath 側の config/tokenizer 32001 ベースで保存）
+    # 3) Save merged model (using WizardMath config/tokenizer with 32001 vocab)
     out_model_dir.mkdir(parents=True, exist_ok=True)
     m_math.load_state_dict(merged_sd, strict=False)
     m_math.save_pretrained(out_model_dir, safe_serialization=True)

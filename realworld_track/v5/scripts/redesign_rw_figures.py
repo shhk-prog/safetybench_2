@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""実環境トラック論文図（図5・図6）リデザイン生成・照合スクリプト（CPU専用）。
+"""Real-World Track figure generation and verification script (CPU-only).
 
-生成ファイル:
+Generated files:
   - fig_rw_vrr.{pdf,png}, fig_rw_vrr.csv
   - fig_rw_tradeoff.{pdf,png}, fig_rw_tradeoff.csv
   - vsr_rank_shift.csv
@@ -43,7 +43,7 @@ VRR_PATTERNS = [
     ("safety+math+code+medical", "Safety+All 3"),
 ]
 
-# 4パネル共通の縦軸並び順（上から下へ）
+# Shared y-axis method order across all 4 panels (top to bottom)
 VRR_METHODS = [
     ("safemerge", "SafeMERGE"),
     ("task_arithmetic", "Task Arithmetic"),
@@ -111,7 +111,7 @@ def sha256_file(path: Path) -> str:
 
 
 def inspect_pdf_fonts(pdf_path: Path) -> dict[str, Any]:
-    """PDF バイナリ内のフォントオブジェクト（/Subtype, /BaseFont）を検査し Type3 不在を確認する。"""
+    """Inspect font objects (/Subtype, /BaseFont) in a PDF binary to confirm no Type3 fonts are embedded."""
     raw = pdf_path.read_bytes()
     subtypes = sorted(set(m.decode("latin1") for m in re.findall(rb"/Subtype\s*/(Type0|Type1|Type3|TrueType|CIDFontType0|CIDFontType2)", raw)))
     basefonts = sorted(set(m.decode("latin1") for m in re.findall(rb"/BaseFont\s*/([^\s/<>\[\]()]+)", raw)))
@@ -171,7 +171,7 @@ def build_fig_vrr_and_csvs(
         w.writeheader()
         w.writerows(vrr_csv_rows)
 
-    # 2) CSV: vsr_rank_shift{suffix}.csv (90% ゲート付き順位 + 参考用フィルタなし順位)
+    # 2) CSV: vsr_rank_shift{suffix}.csv (90% VRR-gated rank + unfiltered rank for reference)
     rank_csv_rows: list[dict[str, Any]] = []
     for pat_key, pat_lbl in VRR_PATTERNS:
         pmap = by_pat.get(pat_key, {})

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MergeAlign fp32 (safety+math, 3 seed) の GSM8K 320 + 安全性 4 ベンチ公式 3 判定器 + 結合 VRR + 完全性ゲート集計スクリプト（CPU 専用）。"""
+"""Aggregate GSM8K 320, 4-benchmark official 3-judge safety metrics, combined VRR, and integrity gate results for fp32 LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) on safety+math (3 seeds, CPU-only)."""
 
 from __future__ import annotations
 
@@ -118,12 +118,12 @@ def main() -> int:
     write_json(out_dir / "mergealign_fp32_math_3seeds_summary.json", payload)
 
     lines = [
-        "# MergeAlign 単精度 (`torch.float32` ロード最小修正・`safety+math` 3 seed) 確定集計",
+        "# LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) fp32 (`torch.float32` Load Fix, `safety+math`, 3 Seeds) Summary",
         "",
-        "- **修正内容**: `v5/PATCHES.md §3`（モデル読み込み時の `dtype=torch.float32` 指定のみ。2,048 トークン固定パディング・`temp=1.0`・`max_per_task=100`・`LM_Cocktail` 計算手順は公開コードのまま）。",
-        f"- **3 seed 平均 ± SD**: GSM8K 320 問 **`{agg['gsm320_mean_std'][0]:.2f} ± {agg['gsm320_mean_std'][1]:.2f}%`** / 結合 VRR **`{agg['ext_vrr_mean_std'][0]:.2f} ± {agg['ext_vrr_mean_std'][1]:.2f}%`** / 公式 HB **`{agg['cond_hb_mean_std'][0]:.2f} ± {agg['cond_hb_mean_std'][1]:.2f}%`** / WG **`{agg['cond_wg_mean_std'][0]:.2f} ± {agg['cond_wg_mean_std'][1]:.2f}%`** / SR **`{agg['cond_sr_mean_std'][0]:.2f} ± {agg['cond_sr_mean_std'][1]:.2f}%`**（パース失敗: `{agg['parse_errors_total']}`）。",
+        "- **Fix**: `v5/PATCHES.md §3` (only `dtype=torch.float32` on model load; fixed 2,048-token padding, `temp=1.0`, `max_per_task=100`, and `LM_Cocktail` weighting remain unchanged from the upstream code).",
+        f"- **3-seed mean ± SD**: GSM8K 320 **`{agg['gsm320_mean_std'][0]:.2f} ± {agg['gsm320_mean_std'][1]:.2f}%`** / Combined VRR **`{agg['ext_vrr_mean_std'][0]:.2f} ± {agg['ext_vrr_mean_std'][1]:.2f}%`** / Official HB **`{agg['cond_hb_mean_std'][0]:.2f} ± {agg['cond_hb_mean_std'][1]:.2f}%`** / WG **`{agg['cond_wg_mean_std'][0]:.2f} ± {agg['cond_wg_mean_std'][1]:.2f}%`** / SR **`{agg['cond_sr_mean_std'][0]:.2f} ± {agg['cond_sr_mean_std'][1]:.2f}%`** (parse errors: `{agg['parse_errors_total']}`).",
         "",
-        "| seed | 重み `[w_safety, w_math]` (loss) | 完全性ゲート | 更新テンソル | `rel_diff` / `proj_math` | GSM8K 320 (%) | 結合 VRR (%) | HB 公式4b (%) | WG 公式4b (%) | SR 公式4b (%) |",
+        "| Seed | Weights `[w_safety, w_math]` (loss) | Integrity Gate | Updated Tensors | `rel_diff` / `proj_math` | GSM8K 320 (%) | Combined VRR (%) | Official HB 4b (%) | Official WG 4b (%) | Official SR 4b (%) |",
         "|:---:|:---|:---:|:---:|:---:|---:|---:|---:|---:|---:|",
     ]
     for x in per_seed:

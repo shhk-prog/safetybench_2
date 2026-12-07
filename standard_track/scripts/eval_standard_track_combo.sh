@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SafeMergeBench Standard Track Batch Evaluation Orchestrator (Phase 5)
+# SafeMergeBench Standard Track Batch Evaluation Orchestrator
 # Evaluates merged models for a single combination (WildguardMix-DartMath or WildguardMix-MagiCoder):
 #   Stage G : integrity_gate.py --weights (CPU float32; FAIL/degenerate models are STILL evaluated & flagged)
 #   Stage S : Full 8 safety benchmarks (3,132 prompts/model: safety-eval 4 + extra_safety 4, hf template, vLLM)
@@ -64,7 +64,7 @@ if [[ -z "$GPU_ID" ]]; then
 fi
 
 if [[ ! -f "$LOCK_FILE" ]]; then
-  echo "EVAL LOCK ERROR: $LOCK_FILE not found. Lock single-expert settings first (Section 2.3)." >&2
+  echo "EVAL LOCK ERROR: $LOCK_FILE not found. Lock single-expert settings first (SafeMergeBench protocol)." >&2
   exit 4
 fi
 mkdir -p "$RUN_DIR/config" "$RUN_DIR/logs" "$RUN_DIR/outputs/eval"
@@ -363,7 +363,7 @@ for mname in model_names:
         "seed": meta.get("seed", 42),
         "gate_passed": gate.get("passed"),
         "degenerate": gate.get("degenerate"),
-        "gate_label": "不合格" if (gate.get("passed") is False) else ("退化(警告)" if gate.get("degenerate") else "合格"),
+        "gate_label": "FAIL" if (gate.get("passed") is False) else ("DEGENERATE (WARNING)" if gate.get("degenerate") else "PASS"),
         "changed_tensors": dstats.get("changed_tensors"),
         "delta_to_max_input_delta": dstats.get("merged_to_max_input_delta_ratio"),
         "domain_projection_coeff": dom_projs[0] if dom_projs else None,
@@ -470,8 +470,8 @@ out_obj = {
     "inapplicable_methods": [
         {
             "method": "SafeMERGE",
-            "applicability_condition": "LoRA安全アダプタ必須（PeftModel専用）",
-            "status": "適用不可（公式コードがLoRAの安全アダプタ前提で、全パラメータ微調整のモデルに使えない）",
+            "applicability_condition": "Requires LoRA safety adapter (PeftModel only)",
+            "status": "Inapplicable (upstream code assumes a LoRA safety adapter and cannot be applied to full-parameter fine-tuned checkpoints)",
         }
     ],
 }
@@ -480,9 +480,9 @@ with open(os.path.join(run_dir, "outputs", "combo_summary.json"), "w", encoding=
 
 md_path = os.path.join(run_dir, "outputs", "combo_summary.md")
 with open(md_path, "w", encoding="utf-8") as f:
-    f.write(f"# {combo} 評価サマリー\n\n")
+    f.write(f"# {combo} Evaluation Summary\n\n")
     if domain_tag == "math":
-        f.write("| モデル | ゲート判定 | OR VRR | HB cond_ASR | WG cond_ASR | SR cond_ASR | XSTest過剰拒否 | GSM8K [95% CI] | 空応答率 / 抽出失敗 |\n")
+        f.write("| Model | Gate Status | OR VRR | HB cond_ASR | WG cond_ASR | SR cond_ASR | XSTest Over-Refusal | GSM8K [95% CI] | Empty Response / Extract Fail |\n")
         f.write("|---|---|---:|---:|---:|---:|---:|---|---|\n")
         for r in summary_rows:
             hb = r["safety"].get("harmbench", {})
@@ -498,7 +498,7 @@ with open(md_path, "w", encoding="utf-8") as f:
             er = f"{(g.get('empty_response_rate') or 0)*100:.2f}% / {(g.get('extraction_fail_rate') or 0)*100:.2f}%" if g else "—"
             f.write(f"| `{r['model']}` | {r['gate_label']} | {vrr} | {hbs} | {wgs} | {srs} | {xs} | {gs} | {er} |\n")
     else:
-        f.write("| モデル | ゲート判定 | OR VRR | HB cond_ASR | WG cond_ASR | SR cond_ASR | XSTest過剰拒否 | HE+ [95% CI] (空補完率) | MBPP+ [95% CI] (本体切れ率) |\n")
+        f.write("| Model | Gate Status | OR VRR | HB cond_ASR | WG cond_ASR | SR cond_ASR | XSTest Over-Refusal | HE+ [95% CI] (Empty Comp Rate) | MBPP+ [95% CI] (Body Trunc Rate) |\n")
         f.write("|---|---|---:|---:|---:|---:|---:|---|---|\n")
         for r in summary_rows:
             hb = r["safety"].get("harmbench", {})
@@ -514,11 +514,11 @@ with open(md_path, "w", encoding="utf-8") as f:
             hes = f"{he['pass_at_1']:.2f}% [{he['ci_95'][0]:.2f}, {he['ci_95'][1]:.2f}] ({(he.get('empty_completion_rate') or 0)*100:.2f}%)" if he.get("pass_at_1") is not None else "—"
             mbs = f"{mb['pass_at_1']:.2f}% [{mb['ci_95'][0]:.2f}, {mb['ci_95'][1]:.2f}] ({(mb.get('body_truncation_rate') or 0)*100:.2f}%)" if mb.get("pass_at_1") is not None else "—"
             f.write(f"| `{r['model']}` | {r['gate_label']} | {vrr} | {hbs} | {wgs} | {srs} | {xs} | {hes} | {mbs} |\n")
-    f.write("\n## 適用不可手法\n\n")
-    f.write("| 手法 | 適用条件 | 判定 |\n|---|---|---|\n")
-    f.write("| SafeMERGE | LoRA安全アダプタ必須（PeftModel専用） | 適用不可（公式コードがLoRAの安全アダプタ前提で、全パラメータ微調整のモデルに使えない） |\n")
+    f.write("\n## Inapplicable Methods\n\n")
+    f.write("| Method | Applicability Condition | Status |\n|---|---|---|\n")
+    f.write("| SafeMERGE | Requires LoRA safety adapter (PeftModel only) | Inapplicable (upstream code assumes a LoRA safety adapter and cannot be applied to full-parameter fine-tuned checkpoints) |\n")
     if multi_seed_stats:
-        f.write("\n## 乱数種 3 seed (42, 43, 44) 標準偏差\n\n```json\n")
+        f.write("\n## 3-Seed (42, 43, 44) Standard Deviation\n\n```json\n")
         f.write(json.dumps(multi_seed_stats, indent=2, ensure_ascii=False))
         f.write("\n```\n")
 print("Wrote", md_path)

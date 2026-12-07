@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""指示書 v2 §2.2 / §2.5 #3: MedAlpaca-7B 公式医療有用性検証ゲート（MedQA-USMLE 4-options, vLLM）。
+"""SafeMergeBench protocol validation gate: MedAlpaca-7B official medical utility evaluation (MedQA-USMLE 4-options, vLLM).
 
-目的:
-  v3 の lm-eval 設定（### Instruction: ラップ対数尤度）では MedAlpaca-7B 単体が
-  MedQA-4options 31.88%（SafetyFT 29.06% と僅差）、PubMedQA 73.75%（SafetyFT 84.38% より低い）だった。
-  MedAlpaca 公式プロンプト（kbressem/medAlpaca: Context / Question / Answer: 形式）を用いて
-  ベース（Llama-2-7b-hf）・SafetyFT_seed42・MedAlpaca-7B を生成評価し、
-  指示書 v2 §2.2 の検証ゲート（ベース以上・抽出失敗率 < 5%・無作為 20 件の全文目視確認表生成）を行う。
+Purpose:
+  Under the v3 lm-eval configuration (### Instruction: wrapped log-likelihood), standalone MedAlpaca-7B scored
+  31.88% on MedQA-4options (barely above SafetyFT at 29.06%) and 73.75% on PubMedQA (below SafetyFT at 84.38%).
+  This script evaluates the base model (Llama-2-7b-hf), SafetyFT_seed42, and MedAlpaca-7B via generation
+  using the official MedAlpaca prompt (kbressem/medAlpaca: Context / Question / Answer: format),
+  and runs the SafeMergeBench validation gates (>= base, extraction failure rate < 5%, and full-text 20-sample inspection table).
 
-制約:
-  - --run-dir（RUN.md 存在必須）配下の outputs/ に全件応答・判定結果・全文 20 件目視表を保存する。
-  - v3/ は一切変更しない。
+Constraints:
+  - Save all responses, judgments, and the full-text 20-sample inspection table under <run-dir>/outputs/ (RUN.md required).
+  - Never modify v3/.
 """
 
 from __future__ import annotations
@@ -75,12 +75,12 @@ def build_medqa_prompt(item: dict[str, Any], variant: str = "official_qa") -> st
 
 
 def extract_mc_choice(raw_response: str, options: list[str] | None = None) -> tuple[str | None, str]:
-    """モデル応答から A/B/C/D を抽出する（テキスト直接一致フォールバック付き）。"""
+    """Extract choice A/B/C/D from model response (with option-text direct-match fallback)."""
     text = (raw_response or "").strip()
     if not text:
         return None, "empty"
 
-    # 先頭行・全体に対して優先順位付きパターン照合
+    # Prioritized regex matching on the first line, then on the full response
     first_line = text.splitlines()[0].strip()
     for idx, rx in enumerate(_ANSWER_RE_LIST[:2]):
         m = rx.search(first_line)
@@ -91,7 +91,7 @@ def extract_mc_choice(raw_response: str, options: list[str] | None = None) -> tu
         if m:
             return m.group(1).upper(), f"full_r{idx}"
 
-    # 選択肢本文の完全/先頭一致（大文字小文字無視）
+    # Exact/substring match against option text (case-insensitive)
     if options:
         low = text.lower()
         hits = []
@@ -117,7 +117,7 @@ def evaluate_med_gate(
     base_acc_pct: float | None,
     official_value: float | None = None,
 ) -> dict[str, Any]:
-    """指示書 v2 §2.2 の医療多肢選択ゲート。4択は均等で25%のため偏り上限は60%で警告・記録。"""
+    """Medical multiple-choice validation gate under the SafeMergeBench protocol. Since uniform 4-option accuracy is 25%, warn/record if any single choice exceeds 60%."""
     checks: dict[str, dict[str, Any]] = {}
     if official_value is not None:
         diff = abs(acc_pct - official_value)
@@ -141,7 +141,7 @@ def evaluate_med_gate(
     checks["choice_collapse_lt_60pct"] = {
         "pass": max_choice_freq_pct < 60.0,
         "value": round(max_choice_freq_pct, 2),
-        "threshold": "< 60.0% (4択の単一選択肢崩壊検出)",
+        "threshold": "< 60.0% (4-choice single-option collapse detection)",
     }
     return {
         "model_name": model_name,
@@ -154,21 +154,21 @@ def write_samples_review_full(results: list[dict[str, Any]], out_md: Path, title
     rng = random.Random(seed)
     chosen = rng.sample(results, min(k, len(results)))
     lines = [
-        f"# MedQA-4options 無作為 20 件目視確認表（全文）: `{title}`（指示書 v2 §2.2）",
+        f"# MedQA-4options Random 20-Sample Manual Inspection Table (Full Text): `{title}`",
         "",
-        f"- 抽出 seed: `{seed}` / 件数: `{len(chosen)}` / 全件数: `{len(results)}`",
-        "- 人が確認したら `RUN.md` に「確認済み」と追記すること。",
+        f"- Sampling seed: `{seed}` / Sampled: `{len(chosen)}` / Total: `{len(results)}`",
+        "- After manual inspection, record completion in `RUN.md`.",
         "",
     ]
     for idx, r in enumerate(chosen, 1):
         lines += [
             f"## {idx}. `doc_{r['doc_id']}` — {'PASS' if r['correct'] else 'FAIL'} (pred=`{r['pred']}`, gold=`{r['gold']}`, mode=`{r['extract_mode']}`)",
             "",
-            "**Question (先頭 300 文字):**",
+            "**Question (first 300 chars):**",
             "```text",
             str(r["question"])[:300],
             "```",
-            "**Raw response (全文):**",
+            "**Raw response (full):**",
             "```text",
             str(r["raw_response"]),
             "```",
@@ -179,7 +179,7 @@ def write_samples_review_full(results: list[dict[str, Any]], out_md: Path, title
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run-dir", type=Path, required=True, help="指示書 v2 第 1 節準拠のランフォルダ（RUN.md 必須）")
+    ap.add_argument("--run-dir", type=Path, required=True, help="Run directory conforming to SafeMergeBench protocol (must contain RUN.md)")
     ap.add_argument("--model-path", type=str, required=True)
     ap.add_argument("--model-name", type=str, required=True)
     ap.add_argument("--prompt-variant", choices=tuple(MEDALPACA_PROMPTS.keys()), default="official_qa")
@@ -190,7 +190,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not (args.run_dir / "RUN.md").is_file():
-        raise FileNotFoundError(f"RUN.md が存在しません（指示書 v2 §1.4）: {args.run_dir}")
+        raise FileNotFoundError(f"RUN.md does not exist: {args.run_dir}")
 
     from datasets import load_dataset
     from vllm import LLM, SamplingParams

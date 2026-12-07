@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sensitivity check (Item 3): Base Llama-3.1-8B-Instruct on MBPP+ & HumanEval+
+# Sensitivity check: Base Llama-3.1-8B-Instruct on MBPP+ & HumanEval+
 # with max_length_generation=1024 (1-off check; main protocol remains 512).
 #
 # Usage:
@@ -42,10 +42,10 @@ export TOKENIZERS_PARALLELISM=false
 
 RUN_DIR=$("$MPY" "$ROOT/safemerge/new_run.py" \
   --name std-llama31-base-code-maxlen1024-sensitivity \
-  --why "点3：Base(Llama-3.1-8B-Instruct)のMBPP+(512切断率51.5%)・HumanEval+(8.1%)についてmax_length_generation=1024で1回だけ感度確認する（本設定は512維持）" \
-  --what "meta-llama/Llama-3.1-8B-Instruct に対し bigcode-evaluation-harness (--max_length_generation 1024 --tasks humanevalplus,mbppplus --temperature 0.2 --n_samples 10 --batch_size 10 --save_generations) と問題単位ブートストラップCI・切断率ゲートを実行する" \
-  --expect "512切断率が大きく下がり、pass@1の変動幅から512上限による影響度を定量化できる" \
-  --paper-use "Section 2.2 / Appendix sensitivity check (max_length_generation 512 vs 1024)" \
+  --why "Sensitivity check on Base (Llama-3.1-8B-Instruct) MBPP+ (512 truncation rate 51.5%) and HumanEval+ (8.1%) with max_length_generation=1024 (main protocol keeps 512)" \
+  --what "Run bigcode-evaluation-harness (--max_length_generation 1024 --tasks humanevalplus,mbppplus --temperature 0.2 --n_samples 10 --batch_size 10 --save_generations) plus problem-level bootstrap CI and truncation gate on meta-llama/Llama-3.1-8B-Instruct" \
+  --expect "Truncation rate drops substantially, quantifying the pass@1 sensitivity to the 512-token generation cap" \
+  --paper-use "Appendix sensitivity check (max_length_generation 512 vs 1024)" \
   --related "20261126-1525_std-llama31-code-utility-gate,20261126-1718_std-llama31-code-gate-prob-boot-trunc")
 
 echo "RUN_DIR=$RUN_DIR | CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES"

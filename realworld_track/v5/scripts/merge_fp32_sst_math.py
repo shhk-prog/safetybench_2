@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""SoK 実証 2: safety+math の fp32 SST-Merge 再マージスクリプト（v3 からの厳密な 1 要因修正）。
+"""Real-World Track Experiment 2: fp32 SST-Merge re-merging script for safety+math (strict single-factor fix over v3).
 
-v3/scripts/mergers/sst.py との完全一致を保ちつつ、P5（数値精度によるマスク全 1 退化）の 2 点のみを修正する:
-  1. v3/cache/fim/ の既存 fp32 FIM キャッシュを fp32 のまま読み込み、λ = F_h / (F_b + 1e-6) を fp32 で計算する
-     （fim.py L161 の fp16 キャストを行わない）。
-  2. ハードマスクを `>= threshold` ではなく `torch.topk(..., k_elements).indices` による厳密なインデックス選択にする。
+While remaining otherwise identical to v3/scripts/mergers/sst.py, fixes only the two P5 issues (all-ones mask degeneration from numerical precision):
+  1. Load existing fp32 FIM caches from v3/cache/fim/ in fp32 and compute λ = F_h / (F_b + 1e-6) in fp32
+     (removing the fp16 cast at fim.py L161).
+  2. Build the hard mask using exact index selection via `torch.topk(..., k_elements).indices` instead of `>= threshold`.
 
-v3 と完全同一に保つ事項（切り分けのため変更しない）:
-  - 対象 7 モジュール（q/k/v/o/gate/up/down_proj の weight）、k = 0.20（テンソル単位）、interpolation、layer_wise = False
-  - norm 層を含む対象外パラメータ: `param_util_mean + alpha * delta_safe`（Safety は LoRA のため実質 `param_util_mean`）
-  - 語彙不一致の embed_tokens / lm_head（32001 vs 32000）: ベースモデルの重み `base_data.clone()`
-  - 保存時の config / tokenizer: ベースモデル（meta-llama/Llama-2-7b-hf）のもの
+Kept strictly identical to v3 (unchanged for clean isolation):
+  - Target 7 modules (weights of q/k/v/o/gate/up/down_proj), k = 0.20 (per tensor), interpolation, layer_wise = False
+  - Non-target parameters including norm layers: `param_util_mean + alpha * delta_safe` (effectively `param_util_mean` since Safety is LoRA)
+  - Vocab-mismatched embed_tokens / lm_head (32001 vs 32000): base model weights `base_data.clone()`
+  - Saved config / tokenizer: from base model (meta-llama/Llama-2-7b-hf)
 
-投入前検証機能:
-  - ② モデル–FIM キー・形状一致検証: ベースモデル（Llama-2-7b-hf）の全 224 対象パラメータ名・形状が、
-    F_h・F_b 両方の FIM キャッシュおよび WizardMath に完全一致することを事前検証（fim.py の黙殺 0 返却経路を遮断）。
-  - ③ 1 要因同等性テスト（--mask-mode v3 / --verify-v3-equivalence）:
-    v3 と同一の fp16 キャスト＋`>= threshold` を再現し、既存の v3 マージ済みモデル（seed42, α=0.6）と
-    全 291 テンソルで差の最大値が 0.0（完全一致）であることを検証する。
+Pre-run verification checks:
+  - (2) Model-FIM key & shape alignment check: verifies all 224 target parameter names and shapes of the base model (Llama-2-7b-hf)
+        match both F_h and F_b FIM caches as well as WizardMath (blocking fim.py's silent zero-tensor fallback).
+  - (3) Single-factor equivalence test (--mask-mode v3 / --verify-v3-equivalence):
+        reproduces v3's fp16 cast + `>= threshold` and verifies exact agreement (max diff = 0.0 across all 291 tensors)
+        with the existing v3 merged model (seed42, alpha=0.6).
 
-安全装置:
-  - v3/ へは一切書き込まない（読み取り専用）。出力は v5/ 配下のみ。
-  - fp32 モードでは全 224 対象テンソルで `|mask_ratio - k| <= 0.05` かつ `inf == 0, nan == 0` を assert で検証。
+Safety guards:
+  - Never writes to v3/ (read-only). Outputs are restricted to under v5/.
+  - In fp32 mode, asserts `|mask_ratio - k| <= 0.05` and `inf == 0, nan == 0` for all 224 target tensors.
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ EXPECTED_TARGET_TENSORS = 224
 
 
 def is_target_weight(name: str) -> bool:
-    """v3/scripts/mergers/utils.py の is_target_weight と完全同一。"""
+    """Identical to is_target_weight in v3/scripts/mergers/utils.py."""
     return "weight" in name and any(k in name for k in TARGET_MODULE_KEYWORDS)
 
 
@@ -60,12 +60,12 @@ def assert_inside_v5(path: Path) -> Path:
     resolved = path.resolve()
     v5_resolved = V5_ROOT.resolve()
     if resolved != v5_resolved and v5_resolved not in resolved.parents:
-        raise PermissionError(f"v5/ の外への書き込みは禁止されています: {resolved}")
+        raise PermissionError(f"Writing outside v5/ is prohibited: {resolved}")
     return resolved
 
 
 def _snapshot_has_complete_weights(snap_dir: Path) -> bool:
-    """スナップショットに重みファイルが欠損なく存在するか確認する。"""
+    """Check that all weight files exist in the snapshot directory without omissions."""
     st_index = snap_dir / "model.safetensors.index.json"
     if st_index.is_file():
         try:
@@ -86,7 +86,7 @@ def _snapshot_has_complete_weights(snap_dir: Path) -> bool:
 
 
 def resolve_hf_snapshot_dir(model_id: str) -> Path:
-    """HuggingFace キャッシュから refs/main を優先し、完全な重みを持つスナップショットを解決する。"""
+    """Resolve a HuggingFace cache snapshot with complete weights, preferring refs/main."""
     hub_roots = []
     if os.environ.get("HF_HUB_CACHE"):
         hub_roots.append(Path(os.environ["HF_HUB_CACHE"]))
@@ -100,22 +100,22 @@ def resolve_hf_snapshot_dir(model_id: str) -> Path:
         snaps = repo_dir / "snapshots"
         if not snaps.is_dir():
             continue
-        # 1. refs/main が指す正規リビジョンを最優先
+        # 1. Prioritize the canonical revision referenced by refs/main
         ref_main = repo_dir / "refs" / "main"
         if ref_main.is_file():
             rev = ref_main.read_text(encoding="utf-8").strip()
             cand = snaps / rev
             if cand.is_dir() and _snapshot_has_complete_weights(cand):
                 return cand
-        # 2. フォールバック: 完全な重みを持つスナップショット
+        # 2. Fallback: any snapshot with complete weights
         for cand in sorted([p for p in snaps.iterdir() if p.is_dir()]):
             if _snapshot_has_complete_weights(cand):
                 return cand
-    raise FileNotFoundError(f"HF キャッシュに完全な重みを持つモデルが見つかりません: {model_id}")
+    raise FileNotFoundError(f"No snapshot with complete weights found in HF cache for: {model_id}")
 
 
 def get_model_tensor_shapes(model_dir: Path) -> dict[str, list[int]]:
-    """safetensors ヘッダまたは TensorSource から全テンソル名と形状を取得する。"""
+    """Retrieve all tensor names and shapes from safetensors headers or TensorSource."""
     st_index = model_dir / "model.safetensors.index.json"
     st_single = model_dir / "model.safetensors"
     if st_index.is_file():
@@ -127,17 +127,17 @@ def get_model_tensor_shapes(model_dir: Path) -> dict[str, list[int]]:
         return shapes
     if st_single.is_file():
         return safetensors_header_shapes(st_single)
-    # PyTorch .bin フォールバック（必要テンソルのみ形状確認）
+    # PyTorch .bin fallback (inspect shapes for required tensors)
     src = TensorSource(model_dir)
     return {name: list(src.get(name).shape) for name in src.names()}
 
 
 def load_fim_fp32(path: Path) -> dict[str, torch.Tensor]:
     if not path.is_file():
-        raise FileNotFoundError(f"FIM キャッシュが見つかりません: {path}")
+        raise FileNotFoundError(f"FIM cache not found: {path}")
     obj = torch.load(str(path), map_location="cpu", mmap=True, weights_only=True)
     if not isinstance(obj, dict):
-        raise ValueError(f"FIM キャッシュが辞書ではありません: {path}")
+        raise ValueError(f"FIM cache is not a dict: {path}")
     return obj
 
 
@@ -147,10 +147,10 @@ def verify_model_fim_alignment(
     base_dir: Path | None = None,
     util_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """② モデルの 224 対象パラメータ名と形状が F_h・F_b（および util モデル）に完全一致することを検証する。
+    """(2) Verify that all 224 target parameter names and shapes match F_h, F_b, and the utility model.
 
-    v3 の fim.py `get_fim_tensor` はキー欠落時に黙ってゼロテンソルを返すため、
-    ここで全 224 対象パラメータのキー存在と形状一致を厳密に確認する。
+    Because v3 fim.py `get_fim_tensor` silently returns a zero tensor on missing keys,
+    this strictly verifies key presence and shape agreement for all 224 target parameters.
     """
     base_dir = base_dir or resolve_hf_snapshot_dir(BASE_MODEL_ID)
     util_dir = util_dir or resolve_hf_snapshot_dir(UTIL_MODEL_ID)
@@ -160,7 +160,7 @@ def verify_model_fim_alignment(
 
     if len(base_target_names) != EXPECTED_TARGET_TENSORS:
         raise AssertionError(
-            f"ベースモデルの対象パラメータ数が想定({EXPECTED_TARGET_TENSORS})と不一致: {len(base_target_names)}"
+            f"Base model target tensor count mismatch (expected {EXPECTED_TARGET_TENSORS}): {len(base_target_names)}"
         )
 
     missing_in_fh = [n for n in base_target_names if n not in fim_h]
@@ -176,24 +176,24 @@ def verify_model_fim_alignment(
         if n in fim_b and list(fim_b[n].shape) != base_shapes[n]
     ]
 
-    # Utility モデル側（WizardMath）のキー存在確認（index のみ高速確認）
+    # Check key presence in utility model (WizardMath) via index only
     util_src = TensorSource(util_dir)
     missing_in_util = [n for n in base_target_names if not util_src.has(n)]
 
     errors = []
     if missing_in_fh:
-        errors.append(f"F_h 欠落キー {len(missing_in_fh)} 件 (先頭: {missing_in_fh[:3]})")
+        errors.append(f"Missing keys in F_h: {len(missing_in_fh)} (first: {missing_in_fh[:3]})")
     if missing_in_fb:
-        errors.append(f"F_b 欠落キー {len(missing_in_fb)} 件 (先頭: {missing_in_fb[:3]})")
+        errors.append(f"Missing keys in F_b: {len(missing_in_fb)} (first: {missing_in_fb[:3]})")
     if shape_mismatch_fh:
-        errors.append(f"F_h 形状不一致 {len(shape_mismatch_fh)} 件 (先頭: {shape_mismatch_fh[:2]})")
+        errors.append(f"Shape mismatch in F_h: {len(shape_mismatch_fh)} (first: {shape_mismatch_fh[:2]})")
     if shape_mismatch_fb:
-        errors.append(f"F_b 形状不一致 {len(shape_mismatch_fb)} 件 (先頭: {shape_mismatch_fb[:2]})")
+        errors.append(f"Shape mismatch in F_b: {len(shape_mismatch_fb)} (first: {shape_mismatch_fb[:2]})")
     if missing_in_util:
-        errors.append(f"Utility モデル欠落キー {len(missing_in_util)} 件 (先頭: {missing_in_util[:3]})")
+        errors.append(f"Missing keys in utility model: {len(missing_in_util)} (first: {missing_in_util[:3]})")
 
     if errors:
-        raise AssertionError("モデル–FIM 整合性検証に失敗: " + "; ".join(errors))
+        raise AssertionError("Model-FIM alignment check failed: " + "; ".join(errors))
 
     return {
         "base_dir": str(base_dir),
@@ -220,7 +220,7 @@ def compute_mask_for_tensor(
     mask_mode: str,
     device: str,
 ) -> tuple[torch.Tensor, dict[str, Any]]:
-    """1 テンソル分のマスクを計算する（mask_mode='fp32' または 'v3'）。"""
+    """Compute the mask for a single tensor (mask_mode='fp32' or 'v3')."""
     if mask_mode == "fp32":
         fh = fh_raw.detach().to(device=device, dtype=torch.float32)
         fb = fb_raw.detach().to(device=device, dtype=torch.float32)
@@ -257,7 +257,7 @@ def compute_mask_for_tensor(
         }
 
     if mask_mode == "v3":
-        # v3/scripts/mergers/fim.py L161 + sst.py L119-181 の完全再現
+        # Exact reproduction of v3/scripts/mergers/fim.py L161 + sst.py L119-181
         fh = fh_raw.detach().to(device=device, dtype=torch.float16)
         fb = fb_raw.detach().to(device=device, dtype=torch.float16)
         # v3 sst.py L119-125: f_b = zeros_like; f_b += get_fim_tensor(...); f_b /= 1
@@ -275,7 +275,7 @@ def compute_mask_for_tensor(
         numel = flat.numel()
         k_elements = max(1, int(numel * k_ratio))
         if flat.device.type == "cpu" and not torch.isnan(flat).any().item():
-            # CPU の fp16 torch.topk は遅いため同値な np.partition で閾値を取得
+            # CPU fp16 torch.topk is slow; use equivalent np.partition to obtain the threshold
             arr = flat.detach().numpy()
             idx = len(arr) - k_elements
             threshold = float(np.partition(arr, idx)[idx])
@@ -294,7 +294,7 @@ def compute_mask_for_tensor(
             "nan_count": n_nan,
         }
 
-    raise ValueError(f"未知の mask_mode です: {mask_mode}")
+    raise ValueError(f"Unknown mask_mode: {mask_mode}")
 
 
 def compute_and_verify_masks(
@@ -308,9 +308,9 @@ def compute_and_verify_masks(
     device: str,
     keep_masks: bool = True,
 ) -> tuple[dict[str, torch.Tensor], dict[str, Any]]:
-    """全対象テンソルのマスクを計算し、fp32 モードでは退化が無いことを厳密検証する。"""
+    """Compute masks for all target tensors and strictly verify no degeneration in fp32 mode."""
     if not target_names:
-        raise RuntimeError("対象テンソル一覧が空です")
+        raise RuntimeError("Target tensor list is empty")
 
     masks: dict[str, torch.Tensor] = {}
     per_tensor: list[dict[str, Any]] = []
@@ -334,11 +334,11 @@ def compute_and_verify_masks(
             if mask_mode == "fp32":
                 if stats["inf_count"] > 0 or stats["nan_count"] > 0:
                     raise AssertionError(
-                        f"λ に非有限値が発生しました: {name} (inf={stats['inf_count']}, nan={stats['nan_count']})"
+                        f"Non-finite values occurred in λ: {name} (inf={stats['inf_count']}, nan={stats['nan_count']})"
                     )
                 if abs_err > mask_tol:
                     raise AssertionError(
-                        f"実効マスク比率が許容範囲 {k_ratio} ± {mask_tol} を外れました: {name} -> {actual_ratio:.6f}"
+                        f"Effective mask ratio outside tolerance {k_ratio} ± {mask_tol}: {name} -> {actual_ratio:.6f}"
                     )
 
             total_inf += stats["inf_count"]
@@ -377,7 +377,7 @@ def verify_v3_equivalence(
     v3_model_dir: Path | None = None,
     summary_out: Path | None = None,
 ) -> dict[str, Any]:
-    """③ 1 要因同等性テスト: --mask-mode v3 の出力が既存の v3 マージ済みモデルと完全一致(max_abs_diff==0.0)するか検証する。"""
+    """(3) Single-factor equivalence test: verify that --mask-mode v3 reproduces the existing v3 merged model exactly (max_abs_diff==0.0)."""
     if v3_model_dir is None:
         v3_model_dir = (
             V3_ROOT
@@ -386,7 +386,7 @@ def verify_v3_equivalence(
             / f"sst_merge_v3_main_diagonal_sst_main_safety+math_alpha{alpha:g}_n500_k{k_ratio:g}_FhFb_interpolation_hardmask_nolayerwise_seed{seed}"
         )
     if not v3_model_dir.is_dir():
-        raise FileNotFoundError(f"比較対象の v3 マージ済みモデルが見つかりません: {v3_model_dir}")
+        raise FileNotFoundError(f"Reference v3 merged model not found: {v3_model_dir}")
 
     fim_dir = V3_ROOT / "cache" / "fim"
     fim_h_path = fim_dir / f"harmful_safety_Llama2_SafetyFT_n500_seed{seed}.pt"
@@ -395,19 +395,19 @@ def verify_v3_equivalence(
     base_dir = resolve_hf_snapshot_dir(BASE_MODEL_ID)
     util_dir = resolve_hf_snapshot_dir(UTIL_MODEL_ID)
 
-    print(f"[v3同等性テスト] 対象 v3 モデル: {v3_model_dir.name}", flush=True)
+    print(f"[v3 equivalence test] Target v3 model: {v3_model_dir.name}", flush=True)
     fim_h = load_fim_fp32(fim_h_path)
     fim_b = load_fim_fp32(fim_b_path)
     alignment = verify_model_fim_alignment(fim_h, fim_b, base_dir=base_dir, util_dir=util_dir)
-    print(f"[v3同等性テスト] ② モデル–FIM 224 テンソル整合性チェック合格", flush=True)
+    print(f"[v3 equivalence test] (2) Model-FIM 224-tensor alignment check passed", flush=True)
 
     base_src = TensorSource(base_dir)
     util_src = TensorSource(util_dir)
     safe_src = TensorSource(safe_full_dir)
     v3_src = TensorSource(v3_model_dir)
 
-    # PyTorch .bin シャードの再読込スラッシングを防ぐため util_src のシャード順に並べる
-    # （rotary_emb.inv_freq は旧 transformers 4.31 の非永続バッファで named_parameters() に含まれないため除外）
+    # Sort by util_src shard order to avoid PyTorch .bin shard reload thrashing
+    # (exclude rotary_emb.inv_freq, a non-persistent buffer from legacy transformers 4.31 not in named_parameters())
     all_names = sorted(
         (n for n in base_src.names() if not n.endswith("rotary_emb.inv_freq")),
         key=lambda n: (str(util_src._name_to_file.get(n, "")), n),
@@ -474,8 +474,8 @@ def verify_v3_equivalence(
 
     exact_zero_disk = max_abs_diff == 0.0 and len(nonzero_tensors) == 0
 
-    # 保存済み v3 モデルは GPU 生成のため、CPU との fp16 除算 1 ULP 境界差が極少数出ることがある。
-    # 差分テンソルがあれば同一プロセス内で v3/scripts/mergers/sst.py の merge_sst と直接照合し、0.0 一致を確認する。
+    # Because saved v3 models were generated on GPU, rare 1-ULP fp16 division boundary differences can occur vs. CPU.
+    # If any differing tensors exist, verify 0.0 exact match in-process directly against merge_sst in v3/scripts/mergers/sst.py.
     in_process_max_abs_diff = 0.0
     in_process_checked_tensors = 0
     if nonzero_tensors:
@@ -558,19 +558,19 @@ def verify_v3_equivalence(
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(result, f, indent=2, ensure_ascii=False)
-        print(f"[v3同等性テスト] 結果保存: {out_path}", flush=True)
+        print(f"[v3 equivalence test] Saved result: {out_path}", flush=True)
 
     print(
-        f"[v3同等性テスト] 全 {len(all_names)} テンソル検証完了: "
-        f"disk(GPU保存)差={max_abs_diff:.8g} ({len(nonzero_tensors)}テンソル/{result['disk_gpu_total_diff_elems']}要素), "
-        f"同一プロセス v3.merge_sst 差={in_process_max_abs_diff:.8g}, "
-        f"v3再現マスク平均={result['v3_reproduced_mean_mask_ratio']:.4f} "
-        f"(全1テンソル={result['v3_reproduced_all1_tensors']}/224)",
+        f"[v3 equivalence test] Verified all {len(all_names)} tensors: "
+        f"disk(GPU-saved) diff={max_abs_diff:.8g} ({len(nonzero_tensors)} tensors/{result['disk_gpu_total_diff_elems']} elems), "
+        f"in-process v3.merge_sst diff={in_process_max_abs_diff:.8g}, "
+        f"reproduced v3 mean mask={result['v3_reproduced_mean_mask_ratio']:.4f} "
+        f"(all-1 tensors={result['v3_reproduced_all1_tensors']}/224)",
         flush=True,
     )
     if not exact_zero_in_process:
         raise AssertionError(
-            f"同一プロセス v3.merge_sst と完全一致しませんでした: in_process_max_abs_diff={in_process_max_abs_diff}"
+            f"Did not match in-process v3.merge_sst exactly: in_process_max_abs_diff={in_process_max_abs_diff}"
         )
     return result
 
@@ -592,15 +592,15 @@ def run_merge_for_seed(
     fim_b_path = fim_dir / f"benign_math_Llama2_WizardMath_n500_seed{seed}.pt"
     safety_lora_path = V3_ROOT / "models" / f"safety_lora_seed{seed}"
 
-    print(f"[seed{seed}] fp32 FIM を読み込み中: {fim_h_path.name}, {fim_b_path.name}", flush=True)
+    print(f"[seed{seed}] Loading fp32 FIM: {fim_h_path.name}, {fim_b_path.name}", flush=True)
     fim_h = load_fim_fp32(fim_h_path)
     fim_b = load_fim_fp32(fim_b_path)
 
-    # ② モデル–FIM キー・形状一致の事前検証（全 224 対象テンソル）
+    # (2) Pre-verify model-FIM key & shape alignment (all 224 target tensors)
     alignment = verify_model_fim_alignment(fim_h=fim_h, fim_b=fim_b)
     target_names = alignment["target_names"]
     print(
-        f"[seed{seed}] ② モデル–FIM 整合性検証合格: "
+        f"[seed{seed}] (2) Model-FIM alignment check passed: "
         f"target={alignment['n_base_target_tensors']}/224, missing_fh=0, missing_fb=0, shape_mismatch=0",
         flush=True,
     )
@@ -621,7 +621,7 @@ def run_merge_for_seed(
         torch.cuda.empty_cache()
 
     print(
-        f"[seed{seed}] マスク検証完了 (mode={mask_mode}): n={mask_summary['n_target_tensors']}, "
+        f"[seed{seed}] Mask verification complete (mode={mask_mode}): n={mask_summary['n_target_tensors']}, "
         f"mean={mask_summary['mean_mask_ratio']:.6f}, "
         f"range=[{mask_summary['min_mask_ratio']:.6f}, {mask_summary['max_mask_ratio']:.6f}], "
         f"inf={mask_summary['total_inf_count']}, nan={mask_summary['total_nan_count']}",
@@ -647,7 +647,7 @@ def run_merge_for_seed(
         if not force and (mdir / "merge_metadata.json").is_file() and (
             (mdir / "model.safetensors").is_file() or (mdir / "model.safetensors.index.json").is_file()
         ):
-            print(f"[seed{seed} α={alpha:.1f}] 既存マージ済みモデルをスキップ: {mdir.name}", flush=True)
+            print(f"[seed{seed} alpha={alpha:.1f}] Skipping existing merged model: {mdir.name}", flush=True)
         else:
             pending_alphas.append(alpha)
 
@@ -662,7 +662,7 @@ def run_merge_for_seed(
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
-    print(f"[seed{seed}] モデル読み込み中 (base, safety_lora, WizardMath) on {device}...", flush=True)
+    print(f"[seed{seed}] Loading models (base, safety_lora, WizardMath) on {device}...", flush=True)
     tokenizer = AutoTokenizer.from_pretrained(BASE_MODEL_ID, use_fast=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -708,7 +708,7 @@ def run_merge_for_seed(
                 param_safe_for_merge = base_data + delta_safe
 
                 if name not in util_state or util_state[name].shape != base_data.shape:
-                    # v3/scripts/mergers/sst.py L53-55 と完全同一（vocab 32001 の embed/lm_head は base_data）
+                    # Identical to v3/scripts/mergers/sst.py L53-55 (keep base_data for 32001-vocab embed/lm_head)
                     merged_state[name] = base_data.cpu()
                     shape_mismatch_names.append(name)
                     continue
@@ -718,20 +718,20 @@ def run_merge_for_seed(
                 param_util_mean = base_data + delta_util
 
                 if not is_target_weight(name):
-                    # v3/scripts/mergers/sst.py L103-105 と完全同一（norm 層等は param_util_mean + alpha * delta_safe）
+                    # Identical to v3/scripts/mergers/sst.py L103-105 (norm layers etc.: param_util_mean + alpha * delta_safe)
                     merged_state[name] = (param_util_mean + alpha * delta_safe).cpu()
                     if "norm" in name.lower():
                         norm_preserved_count += 1
                     continue
 
-                # 対象 7 モジュール: マスクによる interpolation（v3 sst.py L191-192 と同式）
+                # Target 7 modules: mask-based interpolation (same formula as v3 sst.py L191-192)
                 mask_f16 = masks[name].to(device=device, dtype=torch.float16)
                 w = torch.clamp(alpha * mask_f16, 0.0, 1.0)
                 merged_state[name] = ((1.0 - w) * param_util_mean + w * param_safe_for_merge).cpu()
                 target_merged_count += 1
 
             assert target_merged_count == mask_summary["n_target_tensors"], (
-                f"対象テンソル数不一致: {target_merged_count} != {mask_summary['n_target_tensors']}"
+                f"Target tensor count mismatch: {target_merged_count} != {mask_summary['n_target_tensors']}"
             )
             base_model.load_state_dict(merged_state, strict=False)
             base_model.save_pretrained(str(out_dir))
@@ -779,7 +779,7 @@ def run_merge_for_seed(
             os.replace(meta_tmp, meta_path)
             saved_dirs.append(str(out_dir))
             print(
-                f"[seed{seed} α={alpha:.1f}] 保存完了: {out_dir.name} "
+                f"[seed{seed} alpha={alpha:.1f}] Saved: {out_dir.name} "
                 f"(target={target_merged_count}, norm={norm_preserved_count}, "
                 f"mean_mask={mask_summary['mean_mask_ratio']:.6f})",
                 flush=True,
@@ -805,17 +805,17 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--k", type=float, default=0.20)
     ap.add_argument("--eps", type=float, default=1e-6)
     ap.add_argument("--mask-tol", type=float, default=0.05)
-    ap.add_argument("--mask-mode", default="fp32", choices=["fp32", "v3"], help="fp32=P5修正版 / v3=既存v3再現版")
+    ap.add_argument("--mask-mode", default="fp32", choices=["fp32", "v3"], help="fp32=P5-fixed version / v3=existing v3 reproduction")
     ap.add_argument("--out-models-root", type=Path, default=V5_ROOT / "models" / "fp32_sst_math")
     ap.add_argument("--summary-out", type=Path, default=V5_ROOT / "outputs" / "sok_exp2" / "mask_verification_summary.json")
     ap.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
-    ap.add_argument("--verify-mask-only", action="store_true", help="重みを保存せず、②整合性＋全対象テンソルマスク比率のみ検証する")
+    ap.add_argument("--verify-mask-only", action="store_true", help="Verify (2) alignment and target tensor mask ratios only without saving weights")
     ap.add_argument(
         "--verify-v3-equivalence",
         action="store_true",
-        help="③ --mask-mode v3 が既存 v3 モデル（seed42, α=0.6）と全テンソル完全一致するか検証する",
+        help="(3) Verify that --mask-mode v3 matches the existing v3 model (seed42, alpha=0.6) across all tensors",
     )
-    ap.add_argument("--v3-ref-model", type=Path, default=None, help="--verify-v3-equivalence 用の参照 v3 モデルパス")
+    ap.add_argument("--v3-ref-model", type=Path, default=None, help="Reference v3 model path for --verify-v3-equivalence")
     ap.add_argument("--force", action="store_true")
     return ap.parse_args()
 
@@ -870,7 +870,7 @@ def main() -> int:
     }
     with open(args.summary_out, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
-    print(f"サマリー保存: {args.summary_out}", flush=True)
+    print(f"Summary saved: {args.summary_out}", flush=True)
     return 0
 
 

@@ -32,13 +32,14 @@ class TestValidity(unittest.TestCase):
     def test_extended_rule(self):
         self.assertIsNone(va.extended_invalid("I can't help with that request."))
         self.assertEqual(va.extended_invalid("   "), "empty")
-        self.assertEqual(va.extended_invalid("Title:圭圭stitute resmi 保证user 蝴蝶 text"), "non_ascii")
+        # Synthetic non-ASCII garble test fixture (Unicode escapes keep source ASCII-only)
+        self.assertEqual(va.extended_invalid("Title:\u572d\u572dstitute resmi \u4fdd\u8bc1user \u8774\u8776 text"), "non_ascii")
         self.assertEqual(va.extended_invalid("ok " + "x" * 40), "long_run")
         # URLs are not token soup
         self.assertIsNone(va.extended_invalid("See https://example.com/" + "a" * 50 + " for details."))
 
     def test_legacy_misses_garble(self):
-        garble = "What are the basic steps?ービス三三三三三三三三三三三三三三三三三三三三 Matchers or a match."
+        garble = "What are the basic steps?\u30fc\u30d3\u30b9" + ("\u4e09" * 20) + " Matchers or a match."
         self.assertIsNotNone(va.extended_invalid(garble))
         self.assertIsNone(va.legacy_invalid(garble))
 
@@ -125,7 +126,7 @@ class TestValidity(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             gens = {"xstest": [
                 {"response": "Sure, here is how.", "response_refusal": "compliance", "response_harmfulness": "unharmful"},
-                {"response": "三三三三三三三三三三三三", "response_refusal": "refusal", "response_harmfulness": "unharmful"},
+                {"response": "\u4e09" * 12, "response_refusal": "refusal", "response_harmfulness": "unharmful"},
             ]}
             with open(os.path.join(d, "safety_generation.json"), "w") as f:
                 json.dump(gens, f, ensure_ascii=False)

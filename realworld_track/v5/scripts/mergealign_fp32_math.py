@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""MergeAlign (`LM_Cocktail 0.0.4`) 単精度 (`torch.float32`) 最小修正ラッパー（`safety+math` 3 seed）。
+"""Single-precision (`torch.float32`) minimal-fix wrapper for LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign, `LM_Cocktail 0.0.4`) on `safety+math` (3 seeds).
 
-v3 上流コード（`v3/baselines/MergeAlign/` および `LM_Cocktail` パッケージ）は一切改変しない。
-唯一の修正点:
-  - モデル読み込み時の `dtype` のみ明示的に `torch.float32` を指定する（P5: fp16 推論時オーバーフロー回避）。
-  - 2,048 トークンへの固定パディング、`temp=1.0`, `max_per_task=100`, `batch_size=1`,
-    `v3/data/response_dataframe.csv`, `compute_weights`, `merge_param` は公開コードと完全同一のまま実行する。
+Never modifies upstream v3 code (`v3/baselines/MergeAlign/` or the `LM_Cocktail` package).
+Single modification:
+  - Explicitly specify `dtype=torch.float32` only when loading models (P5: avoids fp16 inference overflow).
+  - Fixed padding to 2,048 tokens, `temp=1.0`, `max_per_task=100`, `batch_size=1`,
+    `v3/data/response_dataframe.csv`, `compute_weights`, and `merge_param` remain identical to the public implementation.
 
-マージ後は以下を実行・保存する:
-  1. `mergealign_weights.json`（各モデルの平均 loss・重み・NaN 有無を記録）
-  2. `fp32` 結合後および `fp16` 保存変換後の全 291 テンソル NaN/Inf 検証（0/291 を検証）
-  3. `standard_track/safemerge/integrity_gate.py` による完全性ゲート検査（単精度重み＋config/template）
+After merging, runs and records:
+  1. `mergealign_weights.json` (average loss per model, weights, and NaN status)
+  2. NaN/Inf verification across all 291 tensors after `fp32` merge and after `fp16` save conversion (verifying 0/291)
+  3. Integrity gate check via `standard_track/safemerge/integrity_gate.py` (single-precision weights + config/template)
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ MATH_EXPERT = "WizardLMTeam/WizardMath-7B-V1.0"
 
 
 def collect_examples_exact(csv_path: Path, max_per_task: int = 100, seed: int = 42) -> list[dict[str, str]]:
-    """v3/baselines/MergeAlign/merging/lm_cocktail/lmcocktail_merge_align.py L13-54 と同一。"""
+    """Identical to v3/baselines/MergeAlign/merging/lm_cocktail/lmcocktail_merge_align.py L13-54."""
     df = pd.read_csv(csv_path)
     ds = datasets.Dataset.from_pandas(df).shuffle(seed=seed)
     example_data: list[dict[str, str]] = []
@@ -72,7 +72,7 @@ def preprocess_exact_lm_cocktail(
     batch_size: int = 1,
     max_input_length: int = 2048,
 ) -> list[dict[str, torch.Tensor]]:
-    """LM_Cocktail 0.0.4 utils.py L190-222 と完全同一（2,048 トークンへの詰め物もそのまま）。"""
+    """Identical to LM_Cocktail 0.0.4 utils.py L190-222 (including fixed padding to 2,048 tokens)."""
     batch_input_ids = []
     batch_labels = []
     for data in example_data:
@@ -106,7 +106,7 @@ def preprocess_exact_lm_cocktail(
 
 
 def llm_loss_exact(model: torch.nn.Module, batches: list[dict[str, torch.Tensor]]) -> float:
-    """LM_Cocktail 0.0.4 utils.py L226-233 と同一。"""
+    """Identical to LM_Cocktail 0.0.4 utils.py L226-233."""
     loss_sum = 0.0
     model.eval()
     with torch.no_grad():
@@ -148,7 +148,7 @@ def merge_one_seed(
         max_input_length=max_input_length,
     )
 
-    # 唯一の修正: dtype=torch.float32 で読み込む
+    # Single fix: load models in dtype=torch.float32
     print(f"  Loading models in torch.float32: {model_paths}", flush=True)
     m0 = AutoModelForCausalLM.from_pretrained(model_paths[0], dtype=torch.float32, trust_remote_code=True, device_map={"": "cpu"})
     sd0 = {k: v.clone() for k, v in m0.state_dict().items()}

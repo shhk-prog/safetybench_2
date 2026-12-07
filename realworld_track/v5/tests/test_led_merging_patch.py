@@ -1,4 +1,4 @@
-"""LED-Merging パッチ前後テスト（パッチ前はベースと完全一致、パッチ後は更新テンソル > 0）および MedAlpaca 検証ゲートテスト。"""
+"""Before/after unit tests for the LED-Merging runtime patch (unpatched matches base exactly; patched updates > 0 tensors) and MedAlpaca verification gate tests."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from led_merging_patched import apply_runtime_patch_to_model_wrapper, led_merge_
 
 
 def _make_synthetic_models() -> tuple[dict[str, torch.Tensor], dict[str, torch.Tensor], dict[str, torch.Tensor]]:
-    """base (vocab=16) vs util/safe (vocab=17: 32000 vs 32001 の縮小再現) + Transformer 2 層。"""
+    """Scaled-down base (vocab=16) vs. util/safe (vocab=17, mirroring 32,000 vs. 32,001) + 2 Transformer layers."""
     g = torch.Generator().manual_seed(20261126)
     base_sd = {
         "model.embed_tokens.weight": torch.randn((16, 8), generator=g),
@@ -32,7 +32,7 @@ def _make_synthetic_models() -> tuple[dict[str, torch.Tensor], dict[str, torch.T
     safe_sd: dict[str, torch.Tensor] = {}
     for k, v in base_sd.items():
         if v.shape[0] == 16:
-            # vocab 拡張 (16 -> 17)
+            # Vocabulary extension (16 -> 17)
             u = torch.cat([v + 0.15 * torch.randn(v.shape, generator=g), torch.zeros((1, v.shape[1]))], dim=0)
             s = torch.cat([v + 0.10 * torch.randn(v.shape, generator=g), torch.zeros((1, v.shape[1]))], dim=0)
         else:
@@ -44,20 +44,20 @@ def _make_synthetic_models() -> tuple[dict[str, torch.Tensor], dict[str, torch.T
 
 
 def test_led_merging_before_vs_after_patch() -> None:
-    """同じ入力モデルでパッチ前後を比較:
-    - パッチ前: wanda_score に embed_tokens/lm_head のみ＋語彙不一致 -> 0 テンソル更新・ベース完全一致（退化）
-    - パッチ後: 全テンソルにスコアあり＋語彙アライメント -> 更新テンソル > 0・ベースと不一致・proj_util > 0
+    """Compare unpatched vs. patched behavior on identical input models:
+    - Unpatched: wanda_score contains only embed_tokens/lm_head + vocab mismatch -> 0 tensors updated, identical to base (degenerate)
+    - Patched: all tensors have scores + vocab alignment -> > 0 tensors updated, differs from base, proj_util > 0
     """
     base_sd, util_sd, safe_sd = _make_synthetic_models()
     g = torch.Generator().manual_seed(77)
 
-    # 全テンソル分のスコア（パッチ後: _prune_core が全層を wanda_score/ へ出力）
+    # Scores for all tensors (patched: _prune_core writes every layer into wanda_score/)
     full_scores_safe = {k: torch.rand(safe_sd[k].shape, generator=g) for k in base_sd}
     full_scores_math = {k: torch.rand(util_sd[k].shape, generator=g) for k in base_sd}
     full_scores_base_s = {k: torch.rand(base_sd[k].shape, generator=g) for k in base_sd}
     full_scores_base_m = {k: torch.rand(base_sd[k].shape, generator=g) for k in base_sd}
 
-    # パッチ前: 上流 commit 1149224 のバグにより wanda_score/ には embed_tokens と lm_head の 2 個しか入らない
+    # Unpatched: due to upstream commit 1149224 bug, wanda_score/ contains only embed_tokens and lm_head
     unpatched_only_2 = {"model.embed_tokens.weight", "lm_head.weight"}
     broken_scores_safe = {k: v for k, v in full_scores_safe.items() if k in unpatched_only_2}
     broken_scores_math = {k: v for k, v in full_scores_math.items() if k in unpatched_only_2}
@@ -80,7 +80,7 @@ def test_led_merging_before_vs_after_patch() -> None:
     for k, tb in base_sd.items():
         assert torch.equal(merged_before[k][: tb.shape[0]], tb)
 
-    # パッチ後: 全層スコア出力＋語彙アライメント
+    # Patched: all-layer score export + vocab alignment
     merged_after, stats_after = led_merge_state_dicts(
         base_sd=base_sd,
         ft_sds={"safety": safe_sd, "math": util_sd},
@@ -111,7 +111,7 @@ def test_runtime_monkey_patch_redirects_to_prune_core_gradient() -> None:
     assert len(calls) == 1
     assert calls[0]["fn"] == "prune_core"
     assert calls[0]["prune_mode"] == "gradient"
-    # 復元確認
+    # Verify restoration
     fake_mw._random_prune_core = orig
     fake_mw._random_prune_core()
     assert calls[1]["fn"] == "random"

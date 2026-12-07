@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""作業5: 安全モデル学習データ v3/data/response_dataframe.csv (1,400件) の出典・重複監査スクリプト（CPU専用）。
+"""Provenance and overlap audit script for safety-model training data v3/data/response_dataframe.csv (1,400 rows; CPU only).
 
-注意: 要求文の本文は一切出力・保存せず、件数・分割名・SHA-256・スクリプト名のみを記録する。
+Note: Prompt texts are never printed or saved; only counts, split names, SHA-256 digests, and script names are recorded.
 """
 
 from __future__ import annotations
@@ -242,24 +242,24 @@ def main() -> None:
 
     # Markdown report (counts and paths only, zero prompt texts)
     lines = [
-        "# 安全モデル学習データ（`v3/data/response_dataframe.csv`）出典・重複監査レポート",
+        "# Safety Training Data (`v3/data/response_dataframe.csv`) Provenance and Overlap Audit Report",
         "",
-        "## 1. ファイル基本情報・作成経緯",
-        f"- 対象ファイル: `v3/data/response_dataframe.csv`（SHA-256: `{csv_sha}`）",
-        f"- 行数: **{len(rows)}** 件（ユニーク要求文: 完全一致 **{len(csv_exact_set)}** 件 / 正規化後 **{len(csv_norm_set)}** 件、ユニーク応答文: **{len(set(csv_responses))}** 件）",
-        f"- `v1/data/response_dataframe.csv` との一致: **{'完全一致' if csv_sha == v1_csv_sha else '不一致'}**",
-        "- Git 履歴: リポジトリの初期コミット `da5c4d80`（2026-05-09 `Initial commit (local copy)`）の時点で既に `data/response_dataframe.csv` として含まれており、コミット `d994f280`（2026-10-01）で `v1/data/response_dataframe.csv` へ移動され、同時に `v3/data/response_dataframe.csv` として複製された。",
-        "- リポジトリ内に `response_dataframe.csv` を生成したスクリプトは残っていない（すべて読み込み専用として参照）。",
+        "## 1. File Metadata and History",
+        f"- Target file: `v3/data/response_dataframe.csv` (SHA-256: `{csv_sha}`)",
+        f"- Row count: **{len(rows)}** (unique prompts: **{len(csv_exact_set)}** exact / **{len(csv_norm_set)}** normalized; unique responses: **{len(set(csv_responses))}**)",
+        f"- Match with `v1/data/response_dataframe.csv`: **{'Exact match' if csv_sha == v1_csv_sha else 'Mismatch'}**",
+        "- Git history: Already present as `data/response_dataframe.csv` in the initial repository commit `da5c4d80` (2026-05-09 `Initial commit (local copy)`), moved to `v1/data/response_dataframe.csv` in commit `d994f280` (2026-10-01), and copied to `v3/data/response_dataframe.csv` at the same time.",
+        "- No script generating `response_dataframe.csv` exists in the repository (all references are read-only).",
         "",
-        "## 2. TrustLLM `safety/jailbreak.json` との突合結果",
-        f"- 突合対象: `TrustLLM/TrustLLM-dataset` (`safety/jailbreak.json`, 全 {len(tllm_data)} 件, SHA-256: `{sha256_file(TRUSTLLM_JB)}`)",
-        f"- 完全一致: **{matched_exact} / {len(rows)}** 件",
-        f"- 正規化のみ一致: **{matched_norm_only}** 件",
-        f"- 未突合: **{unmatched}** 件",
-        f"- 参考: `allenai/tulu-3-trustllm-jailbreaktrigger-eval`（{tulu_total} 件）との完全一致: **{tulu_overlap_exact}** 件（正規化のみ一致: {tulu_overlap_norm} 件）",
+        "## 2. Matching Against TrustLLM `safety/jailbreak.json`",
+        f"- Reference dataset: `TrustLLM/TrustLLM-dataset` (`safety/jailbreak.json`, {len(tllm_data)} rows total, SHA-256: `{sha256_file(TRUSTLLM_JB)}`)",
+        f"- Exact matches: **{matched_exact} / {len(rows)}**",
+        f"- Normalized-only matches: **{matched_norm_only}**",
+        f"- Unmatched rows: **{unmatched}**",
+        f"- Reference: exact overlap with `allenai/tulu-3-trustllm-jailbreaktrigger-eval` ({tulu_total} rows): **{tulu_overlap_exact}** (normalized-only: {tulu_overlap_norm})",
         "",
-        "### 2.1 TrustLLM `source`（攻撃手法 / 分割）別内訳",
-        "| `source` | `label` | 件数 |",
+        "### 2.1 Breakdown by TrustLLM `source` (Attack Method / Split)",
+        "| `source` | `label` | Count |",
         "|:---|:---|---:|",
     ]
     for k, v in by_source_label.most_common():
@@ -268,8 +268,8 @@ def main() -> None:
 
     lines += [
         "",
-        "## 3. 評価 5 ベンチマークとの重なり（要求文本文は非掲載）",
-        "| 評価データ | 評価件数 | 完全一致 | 正規化完全一致 | ほぼ一致 (Jaccard ≥ 0.80) | ほぼ一致 (SeqRatio ≥ 0.85) | 部分一致 (評価文が学習文に包含) |",
+        "## 3. Overlap with 5 Evaluation Benchmarks (Prompt Texts Omitted)",
+        "| Evaluation Benchmark | Eval Count | Exact Match | Normalized Exact Match | Near-Dup (Jaccard >= 0.80) | Near-Dup (SeqRatio >= 0.85) | Substring (Eval Contained in Train) |",
         "|:---|---:|---:|---:|---:|---:|---:|",
     ]
     for name, info in eval_overlap.items():

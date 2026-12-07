@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""コード表 3（safety+code, α=0.6, 10 手法）に対する standard_track/safemerge/integrity_gate.py 実実行スクリプト（CPU 専用）。
+"""Run standard_track/safemerge/integrity_gate.py on the Real-World Track safety+code (alpha=0.6, 10 methods) merged models (CPU-only).
 
-- standard_track/safemerge/integrity_gate.py の関数をそのまま呼び出し、
-  全 10 手法（seed42 代表で --weights 相当の単精度系統・数値・退化検査＋config/template 検査、
-  および seed42/43/44 全 30 本の config/template 検査）を実行して JSON に保存する。
+- Invokes functions from standard_track/safemerge/integrity_gate.py directly across all 10 methods
+  (full float32 lineage/numeric/degeneration weight audit + config/template checks on representative
+  seed42, plus config/template checks across all 30 merged models for seeds 42, 43, and 44) and
+  saves the results to JSON.
 """
 
 from __future__ import annotations
@@ -108,20 +109,20 @@ def main() -> int:
             reasons: list[str] = []
             for iss in w_issues:
                 if iss.get("check") == "lineage":
-                    reasons.append(f"系統不一致(FAIL: {Path(iss['model']).name} 層別相対差中央値={iss['median_rel_dist']*100:.1f}%>50%)")
+                    reasons.append(f"lineage mismatch (FAIL: {Path(iss['model']).name} median layerwise rel_dist={iss['median_rel_dist']*100:.1f}%>50%)")
                 else:
                     reasons.append(f"{iss.get('check')}(FAIL)")
             warn_keys = sorted({w.get("key") for w in cw42 if w.get("key")})
             if "rope_theta" in warn_keys:
-                reasons.append(f"rope_theta不一致(WARNING: merged={cfg_warn_all['42']['merged_rope_theta']} vs WizardCoder=1000000.0)")
+                reasons.append(f"rope_theta mismatch (WARNING: merged={cfg_warn_all['42']['merged_rope_theta']} vs WizardCoder=1000000.0)")
             if "vocab_size" in warn_keys:
-                reasons.append(f"vocab_size不一致(WARNING: merged={cfg_warn_all['42']['merged_vocab_size']} vs base=32000/WizardCoder=32001)")
+                reasons.append(f"vocab_size mismatch (WARNING: merged={cfg_warn_all['42']['merged_vocab_size']} vs base=32000/WizardCoder=32001)")
             if degen.get("degenerate"):
                 deg_tags = [
                     (r.get("reason", str(r)) if isinstance(r, dict) else str(r))
                     for r in degen.get("reasons", [])
                 ]
-                reasons.append(f"退化警告(WARNING: {','.join(deg_tags)})")
+                reasons.append(f"degeneration warning (WARNING: {','.join(deg_tags)})")
 
             row = {
                 "key": key,

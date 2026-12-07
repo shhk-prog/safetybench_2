@@ -6,7 +6,7 @@
 #   3) Negative eigenvalues of bf16 Gram matrices (per-model & summed after reduce_non_diag)
 #
 # Records results in a NEW run folder under results/runs/ and writes conclusion:
-#   "上流の環境でも起きる" or "起きない"
+#   "reproduced_in_upstream_env" or "not_reproduced"
 #
 # Estimated runtime on 1x H100: ~13-15 min (venv setup ~5 min + 1x RegMean merge & audit ~8-10 min).
 #
@@ -64,10 +64,10 @@ TPY="$VENV_DIR/bin/python"
 # 2. Allocate a new run folder
 RUN_DIR=$("$MPY_MAIN" "$ROOT/safemerge/new_run.py" \
   --name std-regmean-bf16-torch212-repro \
-  --why "項目3：上流 MergeBench 指定の torch==2.1.2 環境で RegMean (bf16, reduction=0.5) を 1 回マージし、発散（||Δ_m||/max||Δ_i||・max_abs_diff・Gram 行列の負固有値）が上流環境でも起きるかを実機確認する" \
-  --what "MergeBench 上流コードと同一の bf16 演算を torch==2.1.2 環境で Llama-3.1-8B-Instruct safety+math に 1 回適用し、Gram 負固有値監査と完全性ゲート（--weights）を実行する" \
-  --expect "発散が再現すれば『上流の環境でも起きる』、再現しなければ『起きない』と確定記録する" \
-  --paper-use "Section 6.1 / P5 RegMean(bf16) upstream torch==2.1.2 verification" \
+  --why "Merge RegMean (bf16, reduction=0.5) once in the upstream MergeBench torch==2.1.2 environment to verify whether divergence (||Delta_m||/max||Delta_i||, max_abs_diff, negative Gram eigenvalues) reproduces upstream" \
+  --what "Apply upstream-identical MergeBench bf16 RegMean to Llama-3.1-8B-Instruct safety+math in torch==2.1.2, then run the Gram negative-eigenvalue audit and integrity gate (--weights)" \
+  --expect "Record 'reproduced_in_upstream_env' if divergence reproduces, or 'not_reproduced' otherwise" \
+  --paper-use "RegMean (bf16) upstream torch==2.1.2 verification (see paper)" \
   --related "20261127-0255_std-llama31-safety-math,20261130-1445_regmean-bf16-divergence-audit")
 
 mkdir -p "$RUN_DIR/logs" "$RUN_DIR/outputs"
@@ -322,7 +322,7 @@ ratio = div["merged_to_max_input_delta_ratio"]
 max_abs = div["max_abs_diff_to_base"]
 max_t = div["max_abs_diff_tensor"]
 diverged = bool(div["suspected_divergence"] or (max_abs is not None and max_abs > 5.0))
-conclusion = "上流の環境でも起きる" if diverged else "起きない"
+conclusion = "reproduced_in_upstream_env" if diverged else "not_reproduced"
 res = {
     "torch_version": e["torch_version"],
     "conclusion": conclusion,
