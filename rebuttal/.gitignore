@@ -1,8 +1,13 @@
-# Exclude raw harmful generations, per-item judge outputs, human labels, and model weights.
-# Only scripts, configs, and strictly aggregated numeric CSV/JSON summaries may be committed.
+# Exclude raw harmful generations, per-item judge outputs, human labels, private tables, and model weights.
+# Only scripts, configs, documentation, run_log.jsonl, and strictly aggregated numeric CSV/JSON summaries may be committed.
 
-# Raw generations & per-item JSONL outputs
+# Private per-item tables, raw text extracts, blind sheets, and keys
+private/
+**/private/
+
+# Raw generations & per-item JSONL outputs (allow aggregated run_log.jsonl for E16)
 *.jsonl
+!**/results/run_log.jsonl
 generations/
 raw_generations/
 raw_outputs/
@@ -18,6 +23,7 @@ raw_labels/
 *annotation_sheet*.csv
 *label_sheet*.csv
 *label_key*.csv
+*blind_sheet*.csv
 *translations*
 
 # Model weights, checkpoints, and merged artifacts
