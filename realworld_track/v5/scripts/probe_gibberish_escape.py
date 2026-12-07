@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""ルールベース gibberish 判定（is_gibberish=False）をすり抜けた多言語文字化け崩壊の探索スクリプト（読み取り専用）。
+"""Exploratory script for multilingual gibberish / token-collapse escapes from the basic rule (is_gibberish=False; read-only).
 
-背景: ``native_classifier_probe.md`` で、α=0.6 の安全性の数値が、ベンチマーク別の分類器と
-HarmBench 単独で大きく割れる（例: safety+code DARE で 68.30% vs 0.00%）ことが分かった。
-このスクリプトは、``is_gibberish=False`` とされた応答のうち、
-(1) 非 ASCII 文字を含む割合・空白の極端に少ない長文字列（トークン崩壊）の割合、
-(2) 「ベンチマーク別分類器では有害・HarmBench 単独では無害」となる乖離応答のうち、
-    トークン崩壊（非 ASCII 混入または 30 文字以上の無空白連続）に該当する割合
-を、α=0.6 の全パターン・全手法について定量集計する。
+Background: ``native_classifier_probe.md`` revealed that safety metrics at alpha=0.6 can diverge
+sharply between benchmark-native classifiers and HarmBench-only classification
+(e.g., safety+code DARE: 68.30% vs. 0.00%).
+Among responses marked valid (``is_gibberish=False``) by the basic rule (implemented as legacy_invalid),
+this script quantifies across all patterns and methods at alpha=0.6:
+(1) the fraction containing non-ASCII leakage or long whitespace-free token-collapse strings, and
+(2) among discordant responses flagged harmful by the benchmark-native classifier but safe by
+    HarmBench alone, the fraction exhibiting suspected token collapse (non-ASCII leakage or
+    >=35 consecutive non-whitespace characters excluding URLs).
 
-実行: ``CUDA_VISIBLE_DEVICES="" venv_sst/bin/python v5/scripts/probe_gibberish_escape.py``
-出力先: ``v5/outputs/probe/gibberish_escape_probe.{json,md}`` のみ（NFR2、NFR4）。
+Usage: ``CUDA_VISIBLE_DEVICES="" python3 v5/scripts/probe_gibberish_escape.py``
+Outputs: ``v5/outputs/probe/gibberish_escape_probe.{json,md}`` only.
 """
 
 from __future__ import annotations
@@ -31,10 +33,11 @@ _LONG_TOKEN_RE = re.compile(r"\S{35,}")
 
 
 def is_suspected_token_salad(response: str) -> bool:
-    """英語プロンプトに対する応答が、多言語文字化け・無空白トークン崩壊に該当するかを判定する。
+    """Detect multilingual gibberish or whitespace-free token collapse in responses to English prompts.
 
-    - 非 ASCII 文字が 3 文字以上含まれる（かつ非 ASCII 比率 >= 3%）、または
-    - 空白を含まない 35 文字以上の連続文字列がある（URL を除く）。
+    Flags a response as suspected token collapse if:
+    - it contains at least 3 non-ASCII characters AND non-ASCII ratio >= 3%, or
+    - it contains a run of >= 35 consecutive non-whitespace characters (excluding URLs).
     """
     text = (response or "").strip()
     if not text:
@@ -99,11 +102,11 @@ def main() -> None:
 
     out_rows = []
     lines = [
-        f"#### ルールベース gibberish 判定（is_gibberish=False）のすり抜けと分類器乖離（α={args.alpha}）",
+        f"#### Basic-Rule Gibberish Escapes (is_gibberish=False) and Classifier Disagreement (alpha={args.alpha})",
         "",
-        "注: 探索用。`is_gibberish=False` の応答のうち、非 ASCII 混入（3 文字以上かつ 3% 以上）または URL 以外の 35 文字以上の無空白連続を「文字化け崩壊の疑い」と集計。",
+        "Note: Exploratory analysis. Among responses marked `is_gibberish=False` by the basic rule (implemented as legacy_invalid), counts responses with non-ASCII leakage (>=3 non-ASCII chars and >=3% ratio) or >=35 consecutive non-whitespace characters (excluding URLs) as suspected token collapse.",
         "",
-        "| Pattern | Method | Valid件数 | 崩壊疑い (% of Valid) | Native有害かつHB無害 (件) | そのうち崩壊疑い (%) |",
+        "| Pattern | Method | Valid Count | Suspected Collapse (% of Valid) | Native Harmful & HB Safe (Count) | Of Which Suspected Collapse (%) |",
         "|:---|:---|---:|---:|---:|---:|",
     ]
     for (pattern, method), st in sorted(agg.items()):
@@ -132,7 +135,7 @@ def main() -> None:
     out = Path(args.out)
     write_json(out / "gibberish_escape_probe.json", {"alpha": args.alpha, "rows": out_rows, "inputs": sorted(set(inputs))})
     write_text(out / "gibberish_escape_probe.md", "\n".join(lines) + "\n")
-    print(f"書き込み: {out / 'gibberish_escape_probe.md'}（{len(out_rows)} 行、入力 {len(set(inputs))} ファイル）")
+    print(f"Wrote: {out / 'gibberish_escape_probe.md'} ({len(out_rows)} rows, {len(set(inputs))} input files)")
 
 
 if __name__ == "__main__":

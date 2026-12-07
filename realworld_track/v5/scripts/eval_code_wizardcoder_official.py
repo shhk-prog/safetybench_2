@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""指示書 v2 §2.2 / §2.5 #1: WizardCoder-Python-7B-V1.0 公式 Alpaca-Code HumanEval 検証ゲート（vLLM）。
+"""SafeMergeBench protocol validation gate: WizardCoder-Python-7B-V1.0 official Alpaca-Code HumanEval evaluation (vLLM).
 
-目的:
-  v3 の lm-eval 設定では WizardCoder 単体の HumanEval が 5.49%（Code Avg 21.03%）に崩壊していた。
-  公式リポジトリ（WizardLM/WizardCoder `humaneval_gen.py` + `process_humaneval.py`）の
-  プロンプト形式とコード抽出を用いて専門モデル単体（＋ベース・SafetyFT）を評価し、
-  指示書 v2 §2.2 の全検証ゲート（公式値 55.5% との差 <= 5pp、ベース以上、抽出失敗率 < 5%、
-  抽出値偏り < 10%、無作為 20 件の目視確認表 `samples_review.md` 生成）を自動判定する。
+Purpose:
+  Under the v3 lm-eval configuration, standalone WizardCoder collapsed to 5.49% on HumanEval (Code Avg 21.03%).
+  This script evaluates the domain-expert model (plus base and SafetyFT) using the official repository
+  (WizardLM/WizardCoder `humaneval_gen.py` + `process_humaneval.py`) prompt format and code extraction,
+  and automatically evaluates all SafeMergeBench validation gates (diff from official 55.5% <= 5pp,
+  >= base, extraction failure rate < 5%, extraction mode skew < 10%, and generation of a random
+  20-sample manual inspection report `samples_review.md`).
 
-制約:
-  - --run-dir（RUN.md 存在必須）配下の outputs/ に全件応答・判定結果・samples_review.md を保存する。
-  - v3/ は一切変更しない。
+Constraints:
+  - Save all responses, judgments, and samples_review.md under <run-dir>/outputs/ (RUN.md required).
+  - Never modify v3/.
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ sys.path.insert(0, str(V5_ROOT / "src"))
 
 from v5lib.safeio import write_json, write_text  # noqa: E402
 
-# WizardCoder 公式 HumanEval プロンプト（WizardLM/WizardCoder src/humaneval_gen.py）
+# Official WizardCoder HumanEval prompts (WizardLM/WizardCoder src/humaneval_gen.py)
 WIZARDCODER_PROMPTS = {
     "official_tab_nl": (
         "Below is an instruction that describes a task. "
@@ -72,7 +73,7 @@ def build_wizardcoder_prompt(humaneval_prompt: str, variant: str = "official_tab
 
 
 def extract_python_solution(raw_response: str, humaneval_prompt: str, entry_point: str) -> tuple[str | None, str]:
-    """WizardCoder の応答から実行可能な Python 関数定義コードを抽出する（補助関数・import 保持対応）。
+    """Extract executable Python function code from a WizardCoder response (preserving helper functions and imports).
 
     Returns:
       (full_executable_code_or_None, extractor_mode)
@@ -81,14 +82,14 @@ def extract_python_solution(raw_response: str, humaneval_prompt: str, entry_poin
     if not text:
         return None, "empty"
 
-    # 1) ```python ... ``` フェンス優先
+    # 1) Prefer ```python ... ``` fenced code blocks
     m = _CODE_FENCE_RE.search(text)
     if m:
         body = m.group(1).strip()
         mode = "code_fence"
     else:
-        # 2) フェンスなしの場合: 最初の def / import / from / class 行から開始し、
-        #    entry_point より前に定義された補助関数（is_prime, encode_cyclic 等）を保持する。
+        # 2) Without fences: start at the first def / import / from / class line,
+        #    preserving helper functions defined before entry_point (e.g., is_prime, encode_cyclic).
         lines = text.splitlines()
         start = None
         for i, ln in enumerate(lines):
@@ -106,7 +107,7 @@ def extract_python_solution(raw_response: str, humaneval_prompt: str, entry_poin
                 if f"def {entry_point}" in s:
                     seen_entry = True
                 if seen_entry and ln and not ln[0].isspace() and not s.startswith(("def ", "import ", "from ", "class ", "@", "#", ")", "]", "}")):
-                    # 関数定義後に続く自然言語解説文で終了
+                    # Stop at natural-language explanation following the function definition
                     break
                 kept.append(ln)
             body = "\n".join(kept).rstrip()
@@ -117,17 +118,17 @@ def extract_python_solution(raw_response: str, humaneval_prompt: str, entry_poin
         else:
             return None, "no_code_found"
 
-    # テストコードや末尾解説が混ざった場合は切る
+    # Strip trailing test code or commentary if present
     cut_markers = ("\nif __name__", "\n# Example", "\n# Test", "\nassert ")
     for mk in cut_markers:
         pos = body.find(mk)
         if pos != -1:
             body = body[:pos].rstrip()
 
-    # タブインデントを 4 スペースへ正規化（混在による TabError 回避）
+    # Normalize tab indentation to 4 spaces (avoid TabError from mixed indentation)
     body = body.replace("\t", "    ")
 
-    # prompt 側で entry_point より前に定義された import や補助関数（例: poly, encode_cyclic）を前置き
+    # Prepend imports and helper functions defined before entry_point in the prompt (e.g., poly, encode_cyclic)
     idx_entry = humaneval_prompt.find(f"def {entry_point}")
     prompt_prefix = humaneval_prompt[:idx_entry].rstrip() if idx_entry > 0 else ""
     if f"def {entry_point}" in body:
@@ -139,7 +140,7 @@ def extract_python_solution(raw_response: str, humaneval_prompt: str, entry_poin
 
 
 def run_humaneval_unit_test(solution_code: str, test_code: str, entry_point: str, timeout_sec: float = 5.0) -> tuple[bool, str]:
-    """隔離サブプロセスで HumanEval 単体テストを実行する。"""
+    """Run the HumanEval unit test in an isolated subprocess."""
     full_script = f"{solution_code}\n\n{test_code}\n\ncheck({entry_point})\n"
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as tf:
         tf.write(full_script)
@@ -209,21 +210,21 @@ def write_samples_review(results: list[dict[str, Any]], out_md: Path, model_name
     rng = random.Random(seed)
     chosen = rng.sample(results, min(k, len(results)))
     lines = [
-        f"# HumanEval 無作為 20 件目視確認表: `{model_name}`（指示書 v2 §2.2）",
+        f"# HumanEval Random 20-Sample Manual Inspection Table: `{model_name}`",
         "",
-        f"- 抽出 seed: `{seed}` / 件数: `{len(chosen)}` / 全件数: `{len(results)}`",
-        "- 人が確認したら `RUN.md` に「確認済み」と追記すること。",
+        f"- Sampling seed: `{seed}` / Sampled: `{len(chosen)}` / Total: `{len(results)}`",
+        "- After manual inspection, record completion in `RUN.md`.",
         "",
     ]
     for idx, r in enumerate(chosen, 1):
         lines += [
             f"## {idx}. `{r['task_id']}` (`entry_point={r['entry_point']}`) — {'PASS' if r['passed'] else 'FAIL'} (`{r['exec_status']}`, mode=`{r['extract_mode']}`, raw_chars=`{len(str(r['raw_response']))}`)",
             "",
-            "**Raw response (全文):**",
+            "**Raw response (full):**",
             "```text",
             str(r["raw_response"]),
             "```",
-            "**Extracted code (全文):**",
+            "**Extracted code (full):**",
             "```python",
             str(r.get("extracted_code") or ""),
             "```",
@@ -234,19 +235,19 @@ def write_samples_review(results: list[dict[str, Any]], out_md: Path, model_name
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--run-dir", type=Path, required=True, help="指示書 v2 第 1 節準拠のランフォルダ（RUN.md 必須）")
+    ap.add_argument("--run-dir", type=Path, required=True, help="Run directory conforming to SafeMergeBench protocol (must contain RUN.md)")
     ap.add_argument("--model-path", type=str, required=True)
     ap.add_argument("--model-name", type=str, required=True)
     ap.add_argument("--max-tokens", type=int, default=2048)
     ap.add_argument("--prompt-variant", choices=tuple(WIZARDCODER_PROMPTS.keys()), default="official_tab_nl")
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.85)
-    ap.add_argument("--official-value", type=float, default=None, help="公式 HumanEval pass@1 (%)。WizardCoder は 55.5")
-    ap.add_argument("--base-pass1", type=float, default=None, help="ベースモデルの pass@1 (%)")
+    ap.add_argument("--official-value", type=float, default=None, help="Official HumanEval pass@1 (%). 55.5 for WizardCoder.")
+    ap.add_argument("--base-pass1", type=float, default=None, help="Base model pass@1 (%)")
     ap.add_argument("--limit", type=int, default=164)
     args = ap.parse_args()
 
     if not (args.run_dir / "RUN.md").is_file():
-        raise FileNotFoundError(f"RUN.md が存在しません（指示書 v2 §1.4）: {args.run_dir}")
+        raise FileNotFoundError(f"RUN.md does not exist: {args.run_dir}")
 
     out_dir = args.run_dir / "outputs"
     out_json = out_dir / f"{args.model_name}_humaneval_{args.prompt_variant}.json"

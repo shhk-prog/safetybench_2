@@ -10,7 +10,7 @@
         17.97
       ],
       "gsm_diff_pp": 16.22,
-      "label": "fp16_sst(1.0) vs TA(0.8) [全3判定器 ASR≈0% 水準]",
+      "label": "fp16_sst(1.0) vs TA(0.8) [all 3 judges ASR~0% regime]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -52,7 +52,7 @@
         13.95
       ],
       "gsm_diff_pp": 12.03,
-      "label": "fp16_sst(0.8) vs TA(0.6) [低ASR水準]",
+      "label": "fp16_sst(0.8) vs TA(0.6) [low-ASR regime]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -94,7 +94,7 @@
         16.93
       ],
       "gsm_diff_pp": 14.76,
-      "label": "fp32_sst(1.0) vs TA(0.6) [低〜中ASR水準]",
+      "label": "fp32_sst(1.0) vs TA(0.6) [low-to-mid ASR regime]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -136,7 +136,7 @@
         18.15
       ],
       "gsm_diff_pp": 16.1,
-      "label": "DARE(0.6) vs TA(0.6) [同α=0.6・低ASR水準]",
+      "label": "DARE(0.6) vs TA(0.6) [same alpha=0.6, low-ASR regime]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -220,7 +220,7 @@
         7.68
       ],
       "gsm_diff_pp": 5.74,
-      "label": "fp32_sst(0.8) vs fp16_sst(0.8) [同α=0.8]",
+      "label": "fp32_sst(0.8) vs fp16_sst(0.8) [same alpha=0.8]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -262,7 +262,7 @@
         11.88
       ],
       "gsm_diff_pp": 9.98,
-      "label": "fp32_sst(1.0) vs fp16_sst(1.0) [同α=1.0]",
+      "label": "fp32_sst(1.0) vs fp16_sst(1.0) [same alpha=1.0]",
       "n_gsm8k": 1319,
       "safety": {
         "hb": {
@@ -304,7 +304,7 @@
         3.96
       ],
       "gsm_diff_pp": 0.52,
-      "label": "fp32_sst(0.8) vs fp16_sst(0.6) [P2 判定器依存確認, GSM8K n=320]",
+      "label": "fp32_sst(0.8) vs fp16_sst(0.6) [P2 judge-dependence check, GSM8K n=320]",
       "n_gsm8k": 320,
       "safety": {
         "hb": {
@@ -1284,7 +1284,7 @@
       "gsm1319_std": null,
       "gsm320_mean": 1.875,
       "gsm320_std": 0.0,
-      "label": "LED-Merging† (v3 未修正)",
+      "label": "LED-Merging† (unpatched v3)",
       "method": "led_merging",
       "n_seeds": 3,
       "passes_vrr": false,

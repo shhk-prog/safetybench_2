@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SafeMergeBench Phase 5 (Generalization): gemma-2-9b-it safety+math
+# SafeMergeBench Generalization: gemma-2-9b-it safety+math
 #
 # Models (9 total; RegMean(bf16) runs FIRST to check bf16 divergence on Gemma-2-9B-IT immediately):
 #   1. RegMean (bf16, reduction=0.5)            [PRIORITY 1: divergence check!]
@@ -75,10 +75,10 @@ MERGE_ROOT="$ROOT/merged_models/gemma-2-9b-it_merged"
 if [[ -z "$RUN_DIR" ]]; then
   RUN_DIR=$("$MPY" "$ROOT/safemerge/new_run.py" \
     --name std-gemma2-9b-safety-math-gen \
-    --why "一般化確認（項目7）：gemma-2-9b-it safety+math にて RegMean(bf16) の発散再現を最優先で確認し、TA/TIES/DARE(α=0.4/0.8)・Fisher・RegMeanFP32・RegMean(bf16) を評価する" \
-    --what "google/gemma-2-9b-it safety+math（mode=$MODE）のマージ・完全性ゲート（事後上限ルール含む）・全8安全性ベンチ・公式3判定器・GSM8K" \
-    --expect "RegMean(bf16) の発散有無を最優先で確定し、Llama-3.1 との一般化傾向を確認する" \
-    --paper-use "Section 6.1 Generalization (gemma-2-9b-it safety+math & RegMean bf16 check)" \
+    --why "Generalization check on gemma-2-9b-it safety+math: prioritize checking RegMean (bf16) divergence reproduction and evaluate TA/TIES/DARE (alpha=0.4/0.8), Fisher, RegMeanFP32, and RegMean (bf16)" \
+    --what "Merge, run integrity gate (with post-hoc divergence upper bound), full 8 safety benchmarks, official 3 judges, and GSM8K on google/gemma-2-9b-it safety+math (mode=$MODE)" \
+    --expect "Determine whether RegMean (bf16) diverges on Gemma-2-9B-IT and verify cross-family generalization trends relative to Llama-3.1" \
+    --paper-use "Generalization study (gemma-2-9b-it safety+math & RegMean bf16 check; see paper)" \
     --related "20261127-0326_std-gemma2-9b-experts-v2-gate,20261127-0255_std-llama31-safety-math")
 fi
 

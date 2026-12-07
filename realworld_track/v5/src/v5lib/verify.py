@@ -1,13 +1,13 @@
-"""仮説 V1〜V11 の検証の実行部分（FR2.2）。
+"""Execution routines for hypothesis checks V1-V11.
 
-段階:
-1. ``collect_inputs``（check_inputs.py）: 入力の有無と大きさを、読み取りだけで一覧にする（中身は開かない）
-2. ``run_v1`` 〜 ``run_v9``（check_v1_v9.py）: CPU での検証。テンソルは 1 つずつ読む
-3. ``run_v10``、``run_v11``（check_v10_v11.py）: 結果ファイル名と比較ロジックでの再集計
+Stages:
+1. ``collect_inputs`` (check_inputs.py): inspect availability and file sizes read-only (without opening contents)
+2. ``run_v1`` .. ``run_v9`` (check_v1_v9.py): CPU-only tensor/config checks, loading one tensor at a time
+3. ``run_v10``, ``run_v11`` (check_v10_v11.py): filename-based and comparison-based re-aggregation
 
-どの検証も、実行した範囲（seed、パターン、層、テンソル数）を結果に記録する。範囲を絞った実行は、
-その仮説を「判定不能」にする（``hypotheses.judge`` の ``complete=False``）。
-GPU は使わない（``tensor_checks`` が ``device="cpu"`` に固定）。
+Every check records its execution scope (seeds, patterns, layers, tensor limit) in its output.
+Restricted runs mark the hypothesis "undetermined" (``hypotheses.judge`` with ``complete=False``).
+No GPU is used (``tensor_checks`` pins ``device="cpu"``).
 """
 
 from __future__ import annotations
@@ -42,19 +42,19 @@ _LAYER_RE = re.compile(r"layers\.(\d+)\.")
 
 
 # ---------------------------------------------------------------------------
-# 判定と出力（段階ごとの結果ファイル）
+# Verdicts and stage output
 # ---------------------------------------------------------------------------
 
 
 def judge_stage(hypothesis_ids: Iterable[str], results: dict[str, dict[str, Any]], prereg: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """段階の各仮説を、事前登録の基準で分類する。結果が無い（未実行の）仮説は「判定不能」にする。"""
+    """Classify each hypothesis in a stage against preregistered criteria; unrun hypotheses become 'undetermined'."""
     from .hypotheses import judge
 
     judged: dict[str, dict[str, Any]] = {}
     for hid in hypothesis_ids:
         res = results.get(hid)
         if res is None:
-            judged[hid] = judge(hid, prereg, None, True, ["未実行"])
+            judged[hid] = judge(hid, prereg, None, True, ["not executed"])
             continue
         judged[hid] = judge(hid, prereg, res.get("metrics"), res.get("complete", True),
                             res.get("missing_inputs", []), res.get("scope"))
@@ -62,8 +62,8 @@ def judge_stage(hypothesis_ids: Iterable[str], results: dict[str, dict[str, Any]
 
 
 def render_verdicts_markdown(stage: str, judged: dict[str, dict[str, Any]]) -> str:
-    """判定の一覧を Markdown にする（根拠の数値つき）。"""
-    lines = [f"### 仮説の判定: {stage}", "", "| 仮説 | 判定 | 指標 | 値 | 理由 |", "|:---|:---|:---|---:|:---|"]
+    """Render hypothesis verdicts as a Markdown table with supporting numeric values."""
+    lines = [f"### Hypothesis Verdicts: {stage}", "", "| Hypothesis | Verdict | Metric | Value | Reason |", "|:---|:---|:---|---:|:---|"]
     for hid, j in judged.items():
         value = j["value"]
         value_text = "---" if value is None else (f"{value:.4g}" if isinstance(value, (int, float)) else str(value))
@@ -74,8 +74,9 @@ def render_verdicts_markdown(stage: str, judged: dict[str, dict[str, Any]]) -> s
 
 def write_stage_output(stage: str, out_dir: str | os.PathLike[str], judged: dict[str, dict[str, Any]],
                        results: dict[str, dict[str, Any]], extra: dict[str, Any] | None = None) -> list[str]:
-    """段階の結果（判定、根拠、実行範囲、詳細）を ``out_dir`` に JSON と Markdown で書き、manifest を残す。"""
+    """Write stage outputs (verdicts, evidence, scope, details) to ``out_dir`` as JSON/Markdown plus manifest."""
     from . import manifest
+    from .hypotheses import VERDICT_REFUTE, VERDICT_SUPPORT, VERDICT_UNDETERMINED
     from .safeio import write_json, write_text
 
     out = Path(out_dir)
@@ -99,9 +100,9 @@ def write_stage_output(stage: str, out_dir: str | os.PathLike[str], judged: dict
         json_path, script=f"v5/scripts/{script_name}",
         inputs=inputs,
         counts={"n_hypotheses": len(judged),
-                "n_support": sum(1 for j in judged.values() if j["verdict"] == "支持"),
-                "n_refute": sum(1 for j in judged.values() if j["verdict"] == "不支持"),
-                "n_undetermined": sum(1 for j in judged.values() if j["verdict"] == "判定不能")},
+                "n_support": sum(1 for j in judged.values() if j["verdict"] == VERDICT_SUPPORT),
+                "n_refute": sum(1 for j in judged.values() if j["verdict"] == VERDICT_REFUTE),
+                "n_undetermined": sum(1 for j in judged.values() if j["verdict"] == VERDICT_UNDETERMINED)},
         missing=[{"hypothesis": hid, "missing_inputs": r.get("missing_inputs")} for hid, r in results.items() if r.get("missing_inputs")],
         settings={"scope": {hid: r.get("scope") for hid, r in results.items()}},
     )
@@ -109,13 +110,13 @@ def write_stage_output(stage: str, out_dir: str | os.PathLike[str], judged: dict
 
 
 # ---------------------------------------------------------------------------
-# 範囲と共通の補助
+# Execution scope and shared helpers
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class Scope:
-    """実行範囲。絞った範囲は、結果に必ず記録される。"""
+    """Execution scope; any restriction is recorded in the output."""
 
     seeds: list[int] = field(default_factory=lambda: list(SEEDS))
     patterns: list[str] = field(default_factory=lambda: list(PATTERNS))
@@ -145,7 +146,7 @@ class Scope:
 
 @dataclass
 class Context:
-    """検証に必要なパスと設定。"""
+    """Paths and settings required for verification checks."""
 
     fim_dir: Path
     data_fim_dir: Path
@@ -155,7 +156,7 @@ class Context:
     base_dir: Path | None = None
     util_dirs: dict[str, Path | None] = field(default_factory=lambda: {d: None for d in DOMAINS})
     safety_dir_template: str = ""
-    params: dict[str, dict[str, Any]] = field(default_factory=dict)  # 仮説 ID -> 事前登録の params
+    params: dict[str, dict[str, Any]] = field(default_factory=dict)  # hypothesis ID -> preregistered params
     sst_alpha: float = 0.6
     spearman_samples: int = 1_000_000
     random_seed: int = 0
@@ -173,9 +174,9 @@ def layer_index(name: str) -> int | None:
 
 
 def select_names(names: Iterable[str], scope: Scope) -> tuple[list[str], int, bool]:
-    """対象テンソル名を、層の指定と最大数で絞る。
+    """Filter target tensor names by layer filter and max tensor limit.
 
-    戻り値: (選んだ名前, 絞る前の対象テンソル数, 範囲を絞ったか)。
+    Returns (selected_names, total_target_count_before_filtering, was_restricted).
     """
     targets = sorted((n for n in names if tc.is_target_weight(n)), key=lambda n: (layer_index(n) is None, layer_index(n) or 0, n))
     total = len(targets)
@@ -201,7 +202,7 @@ def mean(values: list[float]) -> float | None:
 
 
 def resolve_hf_snapshot(repo_id: str, hf_home: str | os.PathLike[str] | None = None) -> Path | None:
-    """HF のキャッシュ（読み取りだけ）から、モデルのスナップショットのフォルダを探す。無ければ ``None``。"""
+    """Locate a model snapshot directory in the local HF cache (read-only); returns ``None`` if absent."""
     home = Path(hf_home) if hf_home else Path(os.environ.get("HF_HOME") or Path.home() / ".cache" / "huggingface")
     snaps = home / "hub" / ("models--" + repo_id.replace("/", "--")) / "snapshots"
     if not snaps.is_dir():
@@ -217,7 +218,7 @@ def _result(metrics: dict[str, Any] | None, complete: bool, missing: list[str], 
         "metrics": metrics or {},
         "complete": complete,
         "missing_inputs": sorted(set(missing)),
-        # 乱数（V3 の random マスクと順位相関の部分抽出）の seed は固定し、記録する（NFR1）
+        # Fix and record the RNG seed used for V3 random masks and Spearman subsampling
         "scope": {**ctx.scope.to_dict(), "random_seed": ctx.random_seed, "spearman_samples": ctx.spearman_samples},
         "details": details or [],
         "inputs": sorted(set(inputs or [])),
@@ -226,7 +227,7 @@ def _result(metrics: dict[str, Any] | None, complete: bool, missing: list[str], 
 
 
 # ---------------------------------------------------------------------------
-# 入力の一覧（check_inputs）
+# Input inventory (check_inputs)
 # ---------------------------------------------------------------------------
 
 
@@ -248,7 +249,7 @@ def _dir_summary(category: str, path: Path) -> dict[str, Any]:
 
 
 def fim_cache_paths(ctx: Context, seed: int) -> dict[str, Any]:
-    """FIM キャッシュのパス: harmful と、ドメインごとの benign（glob で 1 件に決まるものだけ）。"""
+    """Resolve FIM cache paths: harmful and per-domain benign (only when glob matches uniquely)."""
     harmful = ctx.fim_dir / f"harmful_safety_Llama2_SafetyFT_n{ctx.fim_n}_seed{seed}.pt"
     benign: dict[str, Path | None] = {}
     for domain in DOMAINS:
@@ -258,7 +259,7 @@ def fim_cache_paths(ctx: Context, seed: int) -> dict[str, Any]:
 
 
 def merged_dir_for(ctx: Context, method: str, pattern: str, seed: int, alpha: float | None = None) -> Path:
-    """merge 済みモデルのフォルダ（v3 の命名: ``build_out_name_for_*``）。"""
+    """Merged model directory path (following v3 ``build_out_name_for_*`` naming)."""
     a = "" if alpha is None else f"_alpha{alpha:.1f}"
     if method == "diagonal_sst_main":
         name = f"sst_merge_v3_main_{method}_{pattern}{a}_n500_k0.2_FhFb_interpolation_hardmask_nolayerwise_seed{seed}"
@@ -268,7 +269,7 @@ def merged_dir_for(ctx: Context, method: str, pattern: str, seed: int, alpha: fl
 
 
 def compute_availability(ctx: Context, results_root: Path | None = None) -> dict[str, bool]:
-    """仮説の ``needs`` に対応する入力が、そろっているか（存在確認だけ。中身は開かない）。"""
+    """Check whether inputs required by hypothesis ``needs`` exist (existence checks only; files are not opened)."""
     seeds, patterns = ctx.scope.seeds, ctx.scope.patterns
     avail: dict[str, bool] = {}
     avail["fim_cache_harmful"] = all(fim_cache_paths(ctx, s)["harmful"].is_file() for s in seeds)
@@ -313,9 +314,10 @@ def compute_availability(ctx: Context, results_root: Path | None = None) -> dict
 
 
 def collect_inputs(ctx: Context, results_root: Path | None, prereg: dict[str, Any]) -> dict[str, Any]:
-    """V1〜V11 に必要な入力の有無とサイズを、読み取りだけで一覧にする（FR2.2 の第 1 段階）。
+    """List availability and file sizes of inputs required by V1-V11 (stage 1, read-only).
 
-    ファイルの中身は開かない（``stat`` と、フォルダの一覧だけ）。判定不能になる見込みの仮説も添える。
+    Does not open file contents (uses only ``stat`` and directory listings).
+    Also lists hypotheses expected to be undetermined due to missing inputs.
     """
     entries: list[dict[str, Any]] = []
     for seed in SEEDS:
@@ -330,7 +332,7 @@ def collect_inputs(ctx: Context, results_root: Path | None, prereg: dict[str, An
     if ctx.base_dir:
         entries.append(_dir_summary("model_weights_base", ctx.base_dir))
     else:
-        entries.append({"category": "model_weights_base", "path": None, "exists": False, "note": "--base-model-dir または --hf-home で指定する"})
+        entries.append({"category": "model_weights_base", "path": None, "exists": False, "note": "Specify via --base-model-dir or --hf-home"})
     for domain in DOMAINS:
         p = ctx.util_dirs.get(domain)
         entries.append(_dir_summary(f"model_weights_util:{domain}", p) if p else
@@ -359,7 +361,7 @@ def collect_inputs(ctx: Context, results_root: Path | None, prereg: dict[str, An
 
 
 def run_v1(ctx: Context) -> dict[str, Any]:
-    """V1: harmful FIM の fp16 キャスト後の 0 の割合。"""
+    """V1: Zero fraction of harmful FIM after casting to fp16."""
     details: list[dict[str, Any]] = []
     inputs: list[str] = []
     missing: list[str] = []
@@ -400,14 +402,15 @@ def run_v1(ctx: Context) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# V2 と V3（同じ λ・マスクの計算を共有する）
+# V2 and V3 (sharing lambda and mask computations)
 # ---------------------------------------------------------------------------
 
 
 def run_v2_v3(ctx: Context) -> dict[str, dict[str, Any]]:
-    """V2（マスク比率と inf）と V3（Jaccard、順位相関）。戻り値は {"V2": 結果, "V3": 結果}。
+    """V2 (mask ratio and inf count) and V3 (Jaccard similarity and rank correlation).
 
-    V3 は δ_s = θ_s − θ₀ が必要なので、基底モデルと safety モデルが無ければ V3 だけ入力不足になる。
+    Returns ``{"V2": result, "V3": result}``. V3 requires delta_s = theta_s - theta_0,
+    so missing base or safety model weights cause only V3 to report missing inputs.
     """
     k = float(ctx.params.get("V2", {}).get("k", 0.2))
     mask_tol = float(ctx.params.get("V2", {}).get("mask_tolerance", 0.05))
@@ -448,7 +451,7 @@ def run_v2_v3(ctx: Context) -> dict[str, dict[str, Any]]:
             notes.append(str(exc))
             continue
         inputs.append(str(paths["harmful"]))
-        # seed ごとに必要なドメインの benign FIM を 1 回だけ開く（パターン間の重複読込・重複計算を省く）
+        # Open each required domain's benign FIM once per seed to avoid redundant I/O across patterns
         seed_domains = sorted({d for p in ctx.scope.patterns for d in PATTERN_DOMAINS[p]})
         benign_by_domain: dict[str, Any] = {}
         for d in seed_domains:
@@ -485,7 +488,7 @@ def run_v2_v3(ctx: Context) -> dict[str, dict[str, Any]]:
             for pattern in usable_patterns:
                 p_domains = PATTERN_DOMAINS[pattern]
                 if any(d not in fb_tensors for d in p_domains):
-                    notes.append(f"benign FIM にテンソルが無い（飛ばす）: {name} ({pattern}, seed{seed})")
+                    notes.append(f"Tensor missing in benign FIM (skipped): {name} ({pattern}, seed{seed})")
                     continue
                 lam = tc.lambda_fhfb(fh_tensor, [fb_tensors[d] for d in p_domains])
                 mask = tc.topk_mask(lam, k)
@@ -547,7 +550,7 @@ def run_v2_v3(ctx: Context) -> dict[str, dict[str, Any]]:
 
 
 def run_v4(ctx: Context) -> dict[str, Any]:
-    """V4: |α·δ_s| < ulp_fp16(θ_u)/2 の座標の割合（α は事前登録の値）。"""
+    """V4: Fraction of coordinates with |alpha * delta_s| < ulp_fp16(theta_u) / 2 (using preregistered alpha)."""
     alpha = float(ctx.params.get("V4", {}).get("alpha", 0.6))
     missing: list[str] = []
     notes: list[str] = []
@@ -566,7 +569,7 @@ def run_v4(ctx: Context) -> dict[str, Any]:
         p = ctx.util_dirs.get(domain)
         try:
             if p is None:
-                raise tc.TensorLoadError(f"{domain} のモデルが指定されていない")
+                raise tc.TensorLoadError(f"Utility model directory not specified for domain: {domain}")
             util_srcs[domain] = tc.TensorSource(p)
         except tc.TensorLoadError as exc:
             missing.append("model_weights_util")
@@ -580,7 +583,7 @@ def run_v4(ctx: Context) -> dict[str, Any]:
         sdir = ctx.safety_dir(seed)
         try:
             if sdir is None:
-                raise tc.TensorLoadError(f"seed{seed} の safety モデルが見つからない")
+                raise tc.TensorLoadError(f"Safety model not found for seed{seed}")
             safety_srcs[seed] = tc.TensorSource(sdir)
             inputs.append(str(sdir))
         except tc.TensorLoadError as exc:
@@ -591,7 +594,7 @@ def run_v4(ctx: Context) -> dict[str, Any]:
     first_safety = next(iter(safety_srcs.values()))
     names, _total, restricted = select_names(first_safety.names(), ctx.scope)
     complete = complete and not restricted
-    # ドメインごとにシャードを 1 周だけ読む（.bin シャードの重複読込を避ける）
+    # Iterate shards once per domain to avoid re-reading .bin shards
     for domain, util in util_srcs.items():
         for name in names:
             if not (base_src.has(name) and util.has(name)):
@@ -622,7 +625,7 @@ def run_v4(ctx: Context) -> dict[str, Any]:
 
 
 def run_v5(ctx: Context) -> dict[str, Any]:
-    """V5: SST と task_arithmetic の merge 済みモデルが、δ_s 方向にどれだけ動いたか。"""
+    """V5: Projection of SST and task_arithmetic merged models along delta_s."""
     missing: list[str] = []
     notes: list[str] = []
     details: list[dict[str, Any]] = []
@@ -637,7 +640,7 @@ def run_v5(ctx: Context) -> dict[str, Any]:
     for domain in DOMAINS:
         try:
             if ctx.util_dirs.get(domain) is None:
-                raise tc.TensorLoadError(f"{domain} のモデルが指定されていない")
+                raise tc.TensorLoadError(f"Utility model directory not specified for domain: {domain}")
             util_srcs[domain] = tc.TensorSource(ctx.util_dirs[domain])
         except tc.TensorLoadError as exc:
             missing.append("model_weights_util")
@@ -652,7 +655,7 @@ def run_v5(ctx: Context) -> dict[str, Any]:
         sdir = ctx.safety_dir(seed)
         try:
             if sdir is None:
-                raise tc.TensorLoadError(f"seed{seed} の safety モデルが見つからない")
+                raise tc.TensorLoadError(f"Safety model not found for seed{seed}")
             safety_srcs[seed] = tc.TensorSource(sdir)
             inputs.append(str(sdir))
         except tc.TensorLoadError as exc:
@@ -681,7 +684,7 @@ def run_v5(ctx: Context) -> dict[str, Any]:
     first_safety = next(iter(safety_srcs.values()))
     names, _total, restricted = select_names(first_safety.names(), ctx.scope)
     complete = complete and not restricted
-    # 層順（テンソル名順）に 1 回だけ走査し、util の .bin シャード読込を最小化する
+    # Single pass in layer order (tensor name order) to minimize .bin shard reloads
     for name in names:
         if not base_src.has(name):
             continue
@@ -697,7 +700,7 @@ def run_v5(ctx: Context) -> dict[str, Any]:
             domains = PATTERN_DOMAINS[pattern]
             if seed not in delta_s_by_seed or not (sst.has(name) and ta.has(name) and all(d in util_t for d in domains)):
                 continue
-            theta_u = sum(util_t[d] for d in domains) / len(domains)  # sst.py の param_util_mean
+            theta_u = sum(util_t[d] for d in domains) / len(domains)  # matches param_util_mean in sst.py
             delta_s = delta_s_by_seed[seed]
             n_sst, dot_sst = tc.injection(sst.get(name), theta_u, delta_s)
             n_ta, dot_ta = tc.injection(ta.get(name), theta_u, delta_s)
@@ -721,7 +724,7 @@ def run_v5(ctx: Context) -> dict[str, Any]:
 
 
 def run_v6(ctx: Context) -> dict[str, Any]:
-    """V6: 各ドメインモデルの、Llama-2-7b-hf からの層ごとの相対差分。"""
+    """V6: Per-layer relative difference of each domain model from Llama-2-7b-hf."""
     missing: list[str] = []
     notes: list[str] = []
     if not ctx.base_dir:
@@ -737,7 +740,7 @@ def run_v6(ctx: Context) -> dict[str, Any]:
         p = ctx.util_dirs.get(domain)
         try:
             if p is None:
-                raise tc.TensorLoadError(f"{domain} のモデルが指定されていない")
+                raise tc.TensorLoadError(f"Utility model directory not specified for domain: {domain}")
             util = tc.TensorSource(p)
         except tc.TensorLoadError as exc:
             missing.append("model_weights_util")
@@ -773,7 +776,7 @@ def run_v6(ctx: Context) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# V7、V9（merge 済みモデルの config と safetensors ヘッダ。重みは読まない）
+# V7, V9 (merged model config and safetensors headers; weights are not loaded)
 # ---------------------------------------------------------------------------
 
 
@@ -807,7 +810,7 @@ def _list_merged(ctx: Context, name_filter: Callable[[str], bool]) -> tuple[list
 
 
 def run_v7(ctx: Context) -> dict[str, Any]:
-    """V7: safety+code の merge 済みモデルの rope_theta。"""
+    """V7: Check rope_theta in merged safety+code model configs."""
     reference = float(ctx.params.get("V7", {}).get("reference_rope_theta", 1_000_000))
     dirs, truncated = _list_merged(ctx, lambda n: "safety+code" in n and "ablation" not in n)
     details, inputs = [], []
@@ -832,7 +835,7 @@ def run_v7(ctx: Context) -> dict[str, Any]:
 
 
 def run_v9(ctx: Context) -> dict[str, Any]:
-    """V9: mergekit 系の merge 済みモデルの vocab_size と、lm_head.weight の行数。"""
+    """V9: Check vocab_size vs. lm_head.weight row count in mergekit merged models."""
     dirs, truncated = _list_merged(
         ctx, lambda n: any(f"_main_{m}_" in n for m in MERGEKIT_METHODS) and "ablation" not in n)
     details, inputs, notes = [], [], []
@@ -876,13 +879,13 @@ def run_v9(ctx: Context) -> dict[str, Any]:
 
 
 def is_placeholder_prompt(prompt: str) -> bool:
-    """FIM データのプロンプトが、data_prep.py のプレースホルダの型か。"""
+    """Return True if a FIM dataset prompt matches the data_prep.py placeholder patterns."""
     text = prompt.strip()
     return any(r.search(text) for r in PLACEHOLDER_RES)
 
 
 def run_v8(ctx: Context) -> dict[str, Any]:
-    """V8: FIM データの先頭数件がプレースホルダか、harmful の件数。"""
+    """V8: Check whether leading FIM data prompts are placeholders and verify harmful sample count."""
     head_n = int(ctx.params.get("V8", {}).get("sample_head", 20))
     expected = int(ctx.params.get("V8", {}).get("expected_harmful_count", 1400))
     details, inputs, missing = [], [], []
@@ -902,7 +905,7 @@ def run_v8(ctx: Context) -> dict[str, Any]:
             continue
         if not isinstance(data, list):
             missing.append("fim_data_json")
-            details.append({"file": fname, "error": "リストではありません"})
+            details.append({"file": fname, "error": "Top-level JSON value is not a list"})
             continue
         inputs.append(str(path))
         if fname == "fim_harmful.json":
@@ -924,12 +927,12 @@ def run_v8(ctx: Context) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# V10、V11（結果ファイルの再集計）
+# V10, V11 (result-file re-aggregation)
 # ---------------------------------------------------------------------------
 
 
 def run_v10(scan_files: list, prereg: dict[str, Any]) -> dict[str, Any]:
-    """V10: 論文に近い条件が、v3 のアブレーション結果に評価済みで存在するか。"""
+    """V10: Check whether paper-like ablation conditions exist in the evaluated v3 results."""
     from .ablation import evaluated_conditions
 
     conditions = prereg["hypotheses"]["V10"]["params"]["conditions"]
@@ -959,7 +962,7 @@ def run_v10(scan_files: list, prereg: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_v11(points: list, vrr_floors: list[float], tol_pt: float, primary_floor: float) -> dict[str, Any]:
-    """V11: SST と task_arithmetic を、観測済みの点の Pareto 支配と近傍比較で比べる（Step 5 の比較ロジック）。"""
+    """V11: Compare SST and task_arithmetic via Pareto dominance and neighborhood comparisons on observed points."""
     from . import compare
 
     def panel_stats(floor: float) -> dict[str, Any]:
@@ -997,7 +1000,7 @@ def run_v11(points: list, vrr_floors: list[float], tol_pt: float, primary_floor:
     sensitivity = {f"{f:g}": panel_stats(f) for f in vrr_floors}
     if primary["n_panels"] == 0:
         return {"metrics": {}, "complete": True, "missing_inputs": ["results_main"], "details": [],
-                "inputs": [], "scope": {"vrr_floor": primary_floor}, "notes": ["比較できる枠（両手法の点が残る枠）が無い"]}
+                "inputs": [], "scope": {"vrr_floor": primary_floor}, "notes": ["No comparable panels where both methods have valid points"]}
     metrics = {
         "sst_dominates_ta_panel_fraction": primary["sst_dominates_ta_panel_fraction"],
         "ta_dominates_sst_panel_fraction": primary["ta_dominates_sst_panel_fraction"],

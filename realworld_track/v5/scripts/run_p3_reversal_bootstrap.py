@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""P3 判定器による優劣入れ替わりの両側同時ブートストラップ（比較実装 SST / Data-Free SST 除外版、CPU 専用）。
+"""Two-way simultaneous bootstrap for P3 judge-dependent ranking reversals (excluding comparison SST / Data-Free SST; CPU-only).
 
-設定（run_paper_numbers_audits.py 項目 2 と同一）:
-  - 実環境トラック安全+数学 (Llama-2-7B, 3 seeds: 42, 43, 44)
-  - 係数をもつ 4 手法（Task Arithmetic, TIES, DARE, DELLA）の全 6 組
-    ※ Fisher Merging / SafeMERGE は係数がなく曲線にならないため対象外
-    ※ SST (fp16/fp32) / Data-Free SST は比較実装のため除外
-  - GSM8K 320 問 (Alpaca-CoT) と安全性 4 ベンチ合計 1,053 件を同時に再標本化
-  - ブートストラップ反復: 2,000 回 (seed=20261126)、95% パーセンタイル信頼区間
-  - 結合 VRR < 90% の点を除外し、ASR 目標 (3%, 5%, 10%) での GSM8K を線形補間
-  - 補正なし 95% CI に加え、Holm-Bonferroni 補正（全有効検定および閾値別）を併記
+Configuration (matching run_paper_numbers_audits.py item 2):
+  - Real-World Track safety+math (Llama-2-7B, 3 seeds: 42, 43, 44)
+  - All 6 pairs among the 4 coefficient-parameterized methods (Task Arithmetic, TIES, DARE, DELLA)
+    * Fisher Merging / SafeMERGE / LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign)
+      lack a merge-coefficient sweep and are excluded from curve interpolation
+    * SST (fp16/fp32) / Data-Free SST are excluded as comparison implementations
+  - Simultaneous resampling of 320 GSM8K (Alpaca-CoT) items and 1,053 safety items across 4 benchmarks
+  - 2,000 bootstrap iterations (seed=20261126), 95% percentile confidence intervals
+  - Excludes operating points with combined VRR < 90% and linearly interpolates GSM8K accuracy at
+    ASR caps of 3%, 5%, and 10%
+  - Reports unadjusted 95% CIs alongside Holm-Bonferroni adjusted p-values (across all valid
+    comparisons and per ASR threshold)
 
-出力:
+Outputs:
   - p3_reversal_no_sst_bootstrap.csv
   - p3_reversal_no_sst_bootstrap.json
 """

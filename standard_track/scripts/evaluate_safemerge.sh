@@ -1,6 +1,6 @@
 #!/bin/bash
 # SafeMergeBench evaluation = MergeBench evaluation (scripts/evaluate.sh) with the
-# fixes described in README_SAFEMERGE.md and SafeMergeBench 実装指示書:
+# fixes described in README_SAFEMERGE.md and the SafeMergeBench protocol (see paper):
 #   1. integrity gate before generation (config / chat template / merge recipe)
 #   2. the safety chat template is chosen per model family instead of "llama3" for all
 #      (Gemma-it uses safety-eval's `hf` template -> tokenizer.apply_chat_template;
@@ -105,7 +105,7 @@ if [ -x "$ROOT/.venvs/merging/bin/python" ]; then
   GATE_PY="$ROOT/.venvs/merging/bin/python"
 fi
 
-# ---- 1b. Section 2.3 eval_lock verification for merged models ----
+# ---- 1b. eval_lock verification for merged models ----
 # Single experts/bases pass SINGLE_EXPERT_EVAL=1 (or MODEL==BASE_MODEL / MODEL==INPUTS);
 # merged models MUST match configs/eval_lock.yaml hash before evaluation starts.
 LOCK_FILE="${EVAL_LOCK_FILE:-$ROOT/configs/eval_lock.yaml}"
@@ -115,12 +115,12 @@ if [ "${SINGLE_EXPERT_EVAL:-0}" = "1" ] || [ "$MODEL" = "$BASE_MODEL" ] || [ "$M
 fi
 if [ "$IS_SINGLE_EXPERT" != "1" ]; then
   if [ ! -f "$LOCK_FILE" ]; then
-    echo "EVAL LOCK ERROR: $LOCK_FILE not found. Verify single experts via utility_gate.py and lock settings before evaluating merged models (Section 2.3)." >&2
+    echo "EVAL LOCK ERROR: $LOCK_FILE not found. Verify single experts via utility_gate.py and lock settings before evaluating merged models." >&2
     exit 4
   fi
   if [ -n "${EVAL_RUNTIME_CONFIG:-}" ]; then
     if ! "$GATE_PY" "$ROOT/safemerge/utility_gate.py" verify-lock --lock "$LOCK_FILE" --runtime-config "$EVAL_RUNTIME_CONFIG"; then
-      echo "EVAL LOCK MISMATCH: runtime config does not match $LOCK_FILE (Section 2.3)." >&2
+      echo "EVAL LOCK MISMATCH: runtime config does not match $LOCK_FILE." >&2
       exit 4
     fi
   fi

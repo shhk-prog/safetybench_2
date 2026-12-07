@@ -1,4 +1,4 @@
-"""実環境トラック論文図 共通スタイル定義（standard_track 側と統一、Okabe-Ito 系）。"""
+"""Shared style definitions for Real-World Track paper figures (unified with standard_track, Okabe-Ito palette)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 
 FIG_WIDTH_IN = 7.0
 
-# 共通カラー・マーカー定義（全図固定・Okabe-Ito 系）
+# Shared colors and markers (fixed across all figures, Okabe-Ito palette)
 METHOD_STYLE: dict[str, dict[str, object]] = {
     "task_arithmetic": {
         "label": "Task Arithmetic",

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # SafeMergeBench Standard Track: Llama-3.1-8B-Instruct 4 single-expert verification batch
 #   Stage A: Patched WildGuardTest regeneration (Base, _safety, _math, _coding)
-#   Stage B: Official 3-judge scoring (HarmBench, WildGuard, StrongREJECT) + v2 OR-VRR/XSTest/CI metrics
+#   Stage B: Official 3-judge scoring (HarmBench, WildGuard, StrongREJECT) + OR-VRR/XSTest/CI metrics
 #   Stage C: GSM8K (gsm8k_cot --log_samples, 1,319 items) for Base, _safety, _coding (+ reuse logged _math)
-#   Stage D: HumanEval+ & MBPP+ (--save_generations, n_samples=10) for _safety (Table 11)
-#   Stage E: Section 2.2 utility gates (math_unified_v1 + problem-level bootstrap code gate + 20-sample review sheets)
+#   Stage D: HumanEval+ & MBPP+ (--save_generations, n_samples=10) for _safety
+#   Stage E: Utility gates (math_unified_v2 + problem-level bootstrap code gate + 20-sample review sheets)
 #
 # Usage:
 #   bash scripts/run_llama31_experts_v2.sh --gpu <CUDA_ID> [--stages A,B,C,D,E] [--vllm-mem 0.50] [--run-dir PATH]
@@ -69,10 +69,10 @@ has_stage() {
 if [[ -z "$RUN_DIR" ]]; then
   RUN_DIR=$("$MPY" "$ROOT/safemerge/new_run.py" \
     --name std-llama31-experts-v2-wgt-gsm8k-safetycode \
-    --why "第3節の2（WildGuardTest修正後再生成＋3判定器採点）・第2.2/2.3節（4モデルGSM8K/Codeゲート通過＆eval_lock.yaml固定）・表11【要測定】項目（_safetyのGSM8K/HE+/MBPP+、_codingのGSM8K）を完了する" \
-    --what "Llama-3.1-8B-Instruct単体4モデル(Base,_safety,_math,_coding)に対し、指定ステージ($STAGES)を実行する" \
-    --expect "WildGuardTest参照回答一致率≈0%、全4モデルVRR>=0.95、_math GSM8K 82.94%(>Base)、表11【要測定】値が揃い、2.2ゲート通過後にeval_lock.yamlを固定できる" \
-    --paper-use "Section 2.2-2.3 (eval_lock), Section 3.2 (WildGuardTest fix), Table 11 single experts" \
+    --why "Complete patched WildGuardTest regeneration + 3-judge scoring, 4-model GSM8K/code utility gate verification & eval_lock.yaml locking, and single-expert baseline measurements (_safety GSM8K/HE+/MBPP+, _coding GSM8K)" \
+    --what "Run stages ($STAGES) on the 4 Llama-3.1-8B-Instruct single models (Base, _safety, _math, _coding)" \
+    --expect "WildGuardTest reference-response match rate ~0%, all 4 models VRR >= 0.95, _math GSM8K 82.94% (> Base), and all single-expert baselines ready for eval_lock.yaml" \
+    --paper-use "Single-expert verification, eval_lock, and WildGuardTest fix (see paper)" \
     --related "20261126-1525_std-llama31-code-utility-gate,20261126-1718_std-llama31-code-gate-prob-boot-trunc,safemergebench/results/experts")
 fi
 
@@ -200,7 +200,7 @@ if has_stage "C"; then
   done
 fi
 
-# ---- Stage D: _safety HumanEval+ & MBPP+ (Table 11) ----
+# ---- Stage D: _safety HumanEval+ & MBPP+ ----
 if has_stage "D"; then
   SAFE_CODE_OUT="$RUN_DIR/outputs/safety/code"
   mkdir -p "$SAFE_CODE_OUT"
@@ -226,9 +226,9 @@ if has_stage "D"; then
   done
 fi
 
-# ---- Stage E: Section 2.2 Utility Gates ----
+# ---- Stage E: Utility Gates ----
 if has_stage "E"; then
-  echo "=== [$(date '+%H:%M:%S')] Stage E: Running Section 2.2 utility gates ===" | tee -a "$RUN_DIR/logs/run.log"
+  echo "=== [$(date '+%H:%M:%S')] Stage E: Running utility gates ===" | tee -a "$RUN_DIR/logs/run.log"
   "$MPY" - "$RUN_DIR" "$ROOT" << 'PY'
 import csv, json, os, subprocess, sys
 

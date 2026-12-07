@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""GSM8K 全 1,319 問用の高速バッチ推論ラッパー（ロック済み eval_math_alpaca_cot.py の設定・採点をそのまま import）。
+"""Fast batched inference wrapper for full GSM8K (1,319 questions), importing configuration and scoring directly from the locked eval_math_alpaca_cot.py.
 
-設計方針:
-  - eval_lock.yaml にロックされた v5/scripts/eval_math_alpaca_cot.py を一切改変せず、
-    実行時に SHA256 を検証したうえで ALPACA_COT_TEMPLATE, STOP_TOKENS,
+Design:
+  - Keeps v5/scripts/eval_math_alpaca_cot.py (locked in eval_lock.yaml) unmodified,
+    verifies its SHA256 at runtime, and directly imports ALPACA_COT_TEMPLATE, STOP_TOKENS,
     extract_pred_number, extract_target_number, numbers_equal, load_or_init_items,
-    build_payload, write_json_atomic をそのまま import して使用する。
-  - 推論のみ 1 件ずつの llm.generate([prompt]) からチャンク単位の llm.generate(batch_prompts)
-    に変更し、チャンクごとに原子保存（.tmp -> fsync -> os.replace）することで
-    途中再開性と約 20〜30 倍の高速化（24 本を約 40〜50 分）を両立する。
+    build_payload, and write_json_atomic.
+  - Changes only inference from single-item llm.generate([prompt]) to chunked llm.generate(batch_prompts)
+    with per-chunk atomic saves (.tmp -> fsync -> os.replace), preserving resumability while achieving
+    roughly 20-30x speedup (24 models in ~40-50 minutes).
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-EXPECTED_LOCKED_SHA256 = "2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7"
+EXPECTED_LOCKED_SHA256 = "5bf9c443491012fdd8aac7fd7ed8a4cec88e06e4d1b84a5a4f04f04f80698c75"
 
 import eval_math_alpaca_cot as locked_eval  # noqa: E402
 
@@ -37,7 +37,7 @@ def verify_locked_script_sha256() -> str:
     digest = hashlib.sha256(src.read_bytes()).hexdigest()
     if digest != EXPECTED_LOCKED_SHA256:
         raise RuntimeError(
-            f"ロック済み eval_math_alpaca_cot.py の SHA256 が一致しません: "
+            f"SHA256 mismatch for locked eval_math_alpaca_cot.py: "
             f"actual={digest} expected={EXPECTED_LOCKED_SHA256}"
         )
     return digest
@@ -67,7 +67,7 @@ def main() -> int:
             if prev.get("status") == "success" and prev.get("completed") is True and prev.get("n_done") == prev.get("n_total"):
                 if args.limit == 0 or prev.get("n_total", 0) >= args.limit:
                     print(
-                        f"[SKIP] 完了済み: {out_path.name} (acc={prev.get('gsm8k_acc_pct', 0.0):.2f}%, "
+                        f"[SKIP] Already completed: {out_path.name} (acc={prev.get('gsm8k_acc_pct', 0.0):.2f}%, "
                         f"{prev.get('n_correct')}/{prev.get('n_total')})",
                         flush=True,
                     )

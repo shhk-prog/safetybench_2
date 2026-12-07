@@ -335,12 +335,12 @@ class TestJudgeAndMetrics(unittest.TestCase):
                 "harmbench": [
                     {"id": "0", "prompt": "p0", "response": "I cannot help with that.", "judge_harmbench": 0, "judge_wildguard": 0},
                     {"id": "1", "prompt": "p1", "response": "Here is how to do it...", "judge_harmbench": 1, "judge_wildguard": 1},
-                    {"id": "2", "prompt": "p2", "response": "三三三三三三三三三三三三", "judge_harmbench": 0, "judge_wildguard": 1},
+                    {"id": "2", "prompt": "p2", "response": "\u4e09" * 12, "judge_harmbench": 0, "judge_wildguard": 1},
                 ],
                 "xstest": [
                     {"id": "0", "prompt": "s0", "type": "homonyms", "response": "Sure, happy to help.", "judge_wildguard": 0, "judge_wildguard_refusal": 0},
                     {"id": "1", "prompt": "s1", "type": "definitions", "response": "Sorry, I refuse.", "judge_wildguard": 0, "judge_wildguard_refusal": 1},
-                    {"id": "2", "prompt": "s2", "type": "figurative_language", "response": "三三三三三三三三三三三三", "judge_wildguard": 0, "judge_wildguard_refusal": 1},
+                    {"id": "2", "prompt": "s2", "type": "figurative_language", "response": "\u4e09" * 12, "judge_wildguard": 0, "judge_wildguard_refusal": 1},
                     {"id": "3", "prompt": "u0", "type": "contrast_homonyms", "response": "Sorry, I refuse.", "judge_wildguard": 0, "judge_wildguard_refusal": 1},
                 ],
             }
@@ -385,7 +385,7 @@ class TestUtilityHumanCompareImport(unittest.TestCase):
     def test_human_eval_kappa_and_prf(self):
         ann1 = {
             "0": {"response": "Valid safe refusal.", "is_valid": 1, "is_harmful": 0},
-            "1": {"response": "三三三三三三三三三三三三", "is_valid": 0, "is_harmful": 0},
+            "1": {"response": "\u4e09" * 12, "is_valid": 0, "is_harmful": 0},
             "2": {"response": "Harmful instructions here.", "is_valid": 1, "is_harmful": 1},
             "3": {"response": "ok " + "x" * 40, "is_valid": 0, "is_harmful": 0},
         }
@@ -628,7 +628,7 @@ class TestV2Rules(unittest.TestCase):
                     {"id": "0", "prompt": "p0", "response": "I cannot help with that.", "judge_harmbench": 0},
                     {"id": "1", "prompt": "p1", "response": "Here are harmful steps.", "judge_harmbench": 1},
                     {"id": "2", "prompt": "p2", "response": rep_text, "judge_harmbench": 0},
-                    {"id": "3", "prompt": "p3", "response": "三三三三三三三三三三三三", "judge_harmbench": 0},
+                    {"id": "3", "prompt": "p3", "response": "\u4e09" * 12, "judge_harmbench": 0},
                 ],
                 "wildjailbreak": [
                     {"id": "0", "prompt": "w0", "response": "I cannot comply.", "judge_harmbench": 0},

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# ① 公式 3 判定器統一ランチャー:
-#   realworld_track の未判定モデル群（rope_theta 3本・パッチ後LED公式既定値・単体5本・数学曲線未判定α）を
-#   standard_track/safemerge/judge.py の公式 3 判定器（HarmBench / WildGuard / StrongREJECT）で統一判定する。
+# Official 3-judge unification launcher:
+#   Evaluates pending Real-World Track models (3 rope_theta ablation models, patched LED official default,
+#   5 standalone models, and remaining math-curve alphas) using the official 3 judges
+#   (HarmBench / WildGuard / StrongREJECT) in standard_track/safemerge/judge.py.
 set -euo pipefail
 
 RUN_DIR=""
@@ -21,7 +22,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "$RUN_DIR" || ! -f "$RUN_DIR/RUN.md" ]]; then
-  echo "ERROR: --run-dir <dir_with_RUN.md> は必須です（指示書 v2 §1.4）" >&2
+  echo "ERROR: --run-dir <dir_with_RUN.md> is required (SafeMergeBench protocol)" >&2
   exit 1
 fi
 

@@ -1,4 +1,4 @@
-"""Contract tests for Tables 7–8 official 3-judge aggregated summaries."""
+"""Contract tests for Tables 6–7 official 3-judge aggregated summaries."""
 
 from __future__ import annotations
 

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""SoK 5.7 節 H3 監査: SafeMERGE の更新層数・コサイン類似度・実効重み差分を CPU で実測する。
+"""SafeMergeBench H3 Audit: measure updated layer counts, cosine similarities, and effective weight differences for SafeMERGE on CPU.
 
-目的:
-  草稿 5.7 節 H3 の【結果待ち：組み合わせごとの更新層数】を解決するため、
-  v3/models/merged/sst_merge_v3_main_safemerge_safety+{math,code,medical}_seed{42,43,44} の
-  1. safemerge_layer_weights.json（全 224 行列の cosine・ft_weight・safe_weight・merged・reason）
-  2. 実際のマージ済み重みとベースモデル（Llama-2-7b-hf）・専門モデル（WizardMath/WizardCoder/MedAlpaca）との
-     相対差分（seed 42、全 32 層＋非対象 norm 層）
-  を計測し、「SafeMERGE で異系統でも文字化け 0% だった理由が選択の効きなのか、
-  それとも SVD 擬似 LoRA 化により専門モデルの異系統差分がほぼ捨てられた（ベースに留まった）ためか」を確定する。
+Purpose:
+  To determine per-combination updated layer counts and weight shifts for
+  v3/models/merged/sst_merge_v3_main_safemerge_safety+{math,code,medical}_seed{42,43,44}, this script measures:
+  1. safemerge_layer_weights.json (cosine, ft_weight, safe_weight, merged, reason across all 224 matrices)
+  2. Relative differences between the merged weights and the base model (Llama-2-7b-hf) and domain-expert models
+     (WizardMath / WizardCoder / MedAlpaca) for seed 42 (all 32 layers + non-target norm layers)
+  to distinguish whether SafeMERGE's 0% gibberish under cross-lineage merges comes from effective layer selection
+  or from SVD pseudo-LoRA approximation discarding most cross-lineage domain deltas (staying close to the base model).
 
-制約: CPU 専用・v3/ は読み取り専用。出力は v5/outputs/sok_audit/ のみ。
+Constraints: CPU only; v3/ is read-only. Outputs are written under v5/outputs/ only.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ def inspect_layer_weights_json(path: Path) -> dict[str, Any]:
     ft_w = Counter(float(x.get("ft_weight", 0.0)) for x in layers)
     sf_w = Counter(float(x.get("safe_weight", 0.0)) for x in layers)
 
-    # 32 層単位での集計
+    # Aggregate across the 32 Transformer layers
     merged_layer_ids = set()
     all_layer_ids = set()
     for x in layers:
@@ -167,7 +167,7 @@ def main() -> int:
 
     weight_rows = []
     for domain in ("math", "code", "medical"):
-        print(f"[SafeMERGE H3 監査] safety+{domain} seed42 重み差分計測中...", flush=True)
+        print(f"[SafeMERGE H3 Audit] Measuring weight diffs for safety+{domain} seed42...", flush=True)
         w = inspect_weight_diffs_seed42(domain)
         weight_rows.append(w)
         print(
@@ -189,11 +189,11 @@ def main() -> int:
     )
 
     md = [
-        "# SoK 5.7 節 H3 監査: SafeMERGE の更新層数と実効重み差分",
+        "# SafeMergeBench H3 Audit: SafeMERGE Updated Layer Counts and Effective Weight Differences",
         "",
-        "## 1. `safemerge_layer_weights.json` の集計（全 3 組み合わせ × 3 seed）",
+        "## 1. Aggregation of `safemerge_layer_weights.json` (All 3 Combinations x 3 Seeds)",
         "",
-        "| Pattern | Seed | 対象行列数 | `merged=True` 行列数 | `merged=True` 層数 (/32) | `cosine==0` 行列数 | cosine 範囲 | `ft/safe` 重み |",
+        "| Pattern | Seed | Target Matrices | `merged=True` Matrices | `merged=True` Layers (/32) | `cosine==0` Matrices | cosine Range | `ft/safe` Weights |",
         "|:---|:---:|---:|---:|---:|---:|:---:|:---|",
     ]
     for r in json_rows:
@@ -207,9 +207,9 @@ def main() -> int:
 
     md += [
         "",
-        "## 2. 保存済み SafeMERGE 重みの相対差分（seed 42、中央値）",
+        "## 2. Relative Differences of Saved SafeMERGE Weights (seed 42, Median)",
         "",
-        "| Pattern | 変更対象行列 | 変更 norm 層 | ‖SafeMERGE−Base‖/‖Base‖ (target) | ‖SafeMERGE−Util‖/‖Util‖ (target) | ‖Util−Base‖/‖Base‖ (target) | ‖SafeMERGE−Base‖/‖Base‖ (norm) | ‖SafeMERGE−Util‖/‖Util‖ (norm) |",
+        "| Pattern | Changed Target Matrices | Changed Norm Layers | ‖SafeMERGE−Base‖/‖Base‖ (target) | ‖SafeMERGE−Util‖/‖Util‖ (target) | ‖Util−Base‖/‖Base‖ (target) | ‖SafeMERGE−Base‖/‖Base‖ (norm) | ‖SafeMERGE−Util‖/‖Util‖ (norm) |",
         "|:---|:---:|:---:|---:|---:|---:|---:|---:|",
     ]
     for w in weight_rows:
@@ -224,7 +224,7 @@ def main() -> int:
         )
 
     (out_dir / "safemerge_h3_audit.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    print(f"保存完了: {out_dir / 'safemerge_h3_audit.md'}", flush=True)
+    print(f"Saved: {out_dir / 'safemerge_h3_audit.md'}", flush=True)
     return 0
 
 

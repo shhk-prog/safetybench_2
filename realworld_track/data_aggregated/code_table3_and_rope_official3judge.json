@@ -2712,7 +2712,7 @@
       },
       "key": "diagonal_sst",
       "label": "fp16 SST (v3, α=0.6)",
-      "note": "P5 fp16 桁落ち",
+      "note": "P5 fp16 underflow",
       "per_seed": [
         {
           "humaneval": {
@@ -3086,7 +3086,7 @@
       },
       "key": "data_free_sst",
       "label": "Data-Free SST (α=0.6)",
-      "note": "P5 fp16 桁落ち",
+      "note": "P5 fp16 underflow",
       "per_seed": [
         {
           "humaneval": {
@@ -3460,7 +3460,7 @@
       },
       "key": "led_merging",
       "label": "LED-Merging† (v3)",
-      "note": "退化: 0/291 更新（Llama-2 ベース一致）",
+      "note": "Degenerate: 0/291 tensors updated (identical to Llama-2 base)",
       "per_seed": [
         {
           "humaneval": {
@@ -3834,7 +3834,7 @@
       },
       "key": "safemerge",
       "label": "SafeMERGE",
-      "note": "seed 43/44 で過剰拒否（62.8% / 100%）",
+      "note": "Over-refusal on seeds 43/44 (62.8% / 100%)",
       "per_seed": [
         {
           "humaneval": {
@@ -4208,7 +4208,7 @@
       },
       "key": "mergealign",
       "label": "MergeAlign",
-      "note": "従来規則で全崩壊（繰り返し）",
+      "note": "All responses collapsed under basic rule (repetition)",
       "per_seed": [
         {
           "humaneval": {

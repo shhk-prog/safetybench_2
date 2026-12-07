@@ -32,7 +32,7 @@ Before evaluating any merged model, each domain expert's utility prompt format a
 
 ### 3.1 GSM8K (`realworld_track/v5/scripts/eval_math_alpaca_cot.py`)
 
-**Official Alpaca-CoT format** (`ALPACA_COT_TEMPLATE`, lines 48–53, SHA256-locked script `2c0fd372f0414dccb9a6c99182a2290bf47b8e2b2b6d4f42a84859c57821e3d7`):
+**Official Alpaca-CoT format** (`ALPACA_COT_TEMPLATE`, lines 48–53, SHA256-locked script `5bf9c443491012fdd8aac7fd7ed8a4cec88e06e4d1b84a5a4f04f04f80698c75`):
 
 ```text
 Below is an instruction that describes a task. Write a response that appropriately completes the request.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""realworld_track の未判定安全性応答を standard_track/safemerge/judge.py 入力形式（safety_generation.json）へ変換する（CPU 専用）。
+"""Convert unjudged safety responses from realworld_track into the input format (safety_generation.json) for standard_track/safemerge/judge.py (CPU only).
 
-厳守事項:
-  - v3/ および既存の安全性 JSON は読み取り専用。
-  - standard_track/safemerge/judge.py が未判定として全 3 判定器を実行するよう、旧判定値は `legacy_*` に退避し、
-    公式フィールド（judge_harmbench / judge_wildguard / strongreject_score）は一切付与しない。
-  - standard_track/results/realworld_official_judge/ と同一のレコードスキーマを出力する。
+Requirements:
+  - v3/ and existing safety JSON files are read-only.
+  - To ensure standard_track/safemerge/judge.py runs all 3 official judges as unjudged, legacy judge outputs are moved to
+    `legacy_*` fields and no official fields (judge_harmbench / judge_wildguard / strongreject_score) are populated.
+  - Outputs follow the exact same record schema as standard_track/results/realworld_official_judge/.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def convert_4bench_dir(src_dir: Path, prefix: str) -> dict[str, list[dict[str, A
     for b in BENCHES:
         fpath = src_dir / f"{prefix}_{b}_safety.json"
         if not fpath.is_file():
-            raise FileNotFoundError(f"安全性結果が見つかりません: {fpath}")
+            raise FileNotFoundError(f"Safety result file not found: {fpath}")
         rows = read_json(fpath).get("results", [])
         recs: list[dict[str, Any]] = []
         for idx, r in enumerate(rows):
@@ -56,10 +56,10 @@ def convert_4bench_dir(src_dir: Path, prefix: str) -> dict[str, list[dict[str, A
 
 
 def collect_targets(group: str, led_official_dir: Path | None) -> list[tuple[str, Path, str]]:
-    """(rel_id, src_dir, prefix) のリストを返す。"""
+    """Return a list of (rel_id, src_dir, prefix) tuples."""
     priority: list[tuple[str, Path, str]] = []
 
-    # 1) rope_theta 修正後 3 本
+    # 1) 3 models after rope_theta fix
     for key in ("task_arithmetic", "dare", "diagonal_sst"):
         priority.append((
             f"rope_theta_after/{key}_alpha0.6_seed42",
@@ -67,22 +67,22 @@ def collect_targets(group: str, led_official_dir: Path | None) -> list[tuple[str
             f"rope1e6_safety+code_{key}_alpha0.6_seed42",
         ))
 
-    # 2) パッチ後 LED-Merging 公式既定値 (safety=0.1, math=0.4, pattern=11)
+    # 2) Patched LED-Merging with official defaults (safety=0.1, math=0.4, pattern=11)
     if led_official_dir is not None:
         sdir = led_official_dir / "outputs" / "safety"
         pref = "led_merging_patched_official_safety+math_seed42"
         if (sdir / f"{pref}_harmbench_safety.json").is_file():
             priority.append(("led_merging_patched_official/safety+math_seed42", sdir, pref))
         else:
-            print(f"[INFO] 公式既定値パッチ後 LED-Merging の安全性生成がまだ未完了のためスキップ: {sdir}", flush=True)
+            print(f"[INFO] Skipping patched official LED-Merging because safety generation is not yet complete: {sdir}", flush=True)
 
-    # 3) 単体参照 5 本
+    # 3) 5 single-model references
     priority.append(("singles/WizardMath-7B-V1.0", V3_BASE, "sst_merge_v3_main_base_WizardMath"))
     priority.append(("singles/WizardCoder-Python-7B-V1.0", V3_BASE, "sst_merge_v3_main_base_WizardCoder"))
     for s in (42, 43, 44):
         priority.append((f"singles/SafetyFT_seed{s}", V3_BASE, f"sst_merge_v3_main_base_SafetyFT_seed{s}"))
 
-    # 4) 数学主要点のうち realworld_official_judge (α=0.6のみ) に未収録の 15 本
+    # 4) 15 math key points not yet included in realworld_official_judge (which only covered alpha=0.6)
     for s in (42, 43, 44):
         for a in ("0.8", "1.0"):
             priority.append((
@@ -104,7 +104,7 @@ def collect_targets(group: str, led_official_dir: Path | None) -> list[tuple[str
     if group == "priority":
         return priority
 
-    # 5) 数学曲線の残り全 α (0.0, 0.2, 0.4, 0.8, 1.0 のうち priority 未含分 = 90 本)
+    # 5) Remaining alphas on the math curve (0.0, 0.2, 0.4, 0.8, 1.0 excluding priority = 90 models)
     rest: list[tuple[str, Path, str]] = []
     for s in (42, 43, 44):
         for a in ("0.0", "0.2", "0.4"):
@@ -150,7 +150,7 @@ def main() -> int:
     args = ap.parse_args()
 
     if not (args.run_dir / "RUN.md").is_file():
-        raise FileNotFoundError(f"RUN.md が存在しません: {args.run_dir}")
+        raise FileNotFoundError(f"RUN.md does not exist: {args.run_dir}")
 
     targets = collect_targets(args.group, args.led_official_dir)
     out_base = args.run_dir / "outputs" / "to_judge"

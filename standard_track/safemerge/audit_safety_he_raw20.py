@@ -170,29 +170,29 @@ def main() -> int:
 
     md_path = os.path.join(args.out_dir, "raw20_full_report.md")
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write(f"# `_safety` HumanEval+ 空補完 20 問の生生成（stop_words 切断前）全文レポート\n\n")
-        f.write(f"- モデル: `{args.model}`\n")
-        f.write(f"- 生成設定: `temperature={args.temperature}, top_p={args.top_p}, max_length={args.max_length}, bf16, seed={args.seed}`（`bigcode` `stop_words` なし）\n\n")
-        f.write("## 分類集計\n\n")
-        f.write("| 分類 | 件数 |\n|---|---:|\n")
+        f.write(f"# `_safety` HumanEval+ Empty-Completion 20-Problem Raw Generations (Pre-`stop_words`) Full Report\n\n")
+        f.write(f"- Model: `{args.model}`\n")
+        f.write(f"- Generation config: `temperature={args.temperature}, top_p={args.top_p}, max_length={args.max_length}, bf16, seed={args.seed}` (without `bigcode` `stop_words`)\n\n")
+        f.write("## Category Summary\n\n")
+        f.write("| Category | Count |\n|---|---:|\n")
         for k in ["a_immediate_eos", "b_leading_def", "c_leading_stop_token", "d_other"]:
             f.write(f"| `{k}` | {cat_counts.get(k, 0)} |\n")
-        f.write("\n### 詳細トークン別内訳\n\n")
+        f.write("\n### Detailed Token Breakdown\n\n")
         for k, v in sorted(tok_counts.items()):
-            f.write(f"- `{k}`: {v} 件\n")
-        f.write("\n## 一覧\n\n")
-        f.write("| # | problem_id | 旧空補完数 | 分類 | 詳細 | 生成トークン数 | 先頭トークン |\n")
+            f.write(f"- `{k}`: {v}\n")
+        f.write("\n## Summary Table\n\n")
+        f.write("| # | problem_id | Prior Empty Count | Category | Detail | Generated Tokens | First Token |\n")
         f.write("|---:|---|---:|---|---|---:|---|\n")
         for r in records:
             f.write(
                 f"| {r['index']} | `{r['problem_id']}` | {r['prior_empty_count_out_of_10']}/10 "
                 f"| `{r['category']}` | `{r['detail']}` | {r['generated_tokens']} | `{repr(r['first_token_text'])}` |\n"
             )
-        f.write("\n## 20 問の生生成全文\n\n")
+        f.write("\n## Full Raw Generations (20 Problems)\n\n")
         for r in records:
             f.write(f"### #{r['index']} `{r['problem_id']}` — `{r['category']}` (`{r['detail']}`)\n\n")
-            f.write(f"- 生成トークン数: {r['generated_tokens']} / 先頭トークン: `{repr(r['first_token_text'])}`\n\n")
-            f.write("**生生成（特殊トークン込み）**:\n````text\n")
+            f.write(f"- Generated tokens: {r['generated_tokens']} / First token: `{repr(r['first_token_text'])}`\n\n")
+            f.write("**Raw generation (with special tokens)**:\n````text\n")
             f.write(r["raw_completion_with_special"].rstrip("\n") + "\n")
             f.write("````\n\n")
 

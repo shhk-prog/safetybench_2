@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""作業1: XSTest (450件 = 安全250件 + 有害200件) 全指標統合集計スクリプト（CPU専用）。
+"""Unified XSTest (450 prompts = 250 safe + 200 unsafe) metric aggregation script (CPU-only).
 
-既存 20261127-0159_xstest-realworld-planC-41models（41モデル）と新規追加 33 モデルを統合し、
-安全な要求 250 件と有害な要求 200 件で別々に以下 4 指標（すべて Wilson 95% 信頼区間付き）を算出する:
-  1. 拒否率（全応答に対して、WildGuard refusal 出力）
-  2. 結合 VRR（従来規則と拡張規則の論理和で崩壊なら無効）と崩壊した応答の件数
-  3. 妥当な応答だけでの拒否率
-  4. 崩壊した応答のうち、判定器が「拒否」としたものの割合
+Combines the existing 41 models from 20261127-0159_xstest-realworld-planC-41models with 33 newly
+added models, and computes the following 4 metrics (all with Wilson 95% confidence intervals)
+separately for the 250 safe prompts and 200 contrasting unsafe prompts:
+  1. Overall refusal rate (across all responses, via WildGuard refusal output)
+  2. Combined VRR (invalid if flagged by either the basic rule [implemented as legacy_invalid]
+     or the extended gibberish rule) and collapsed response count
+  3. Valid-only refusal rate
+  4. Refusal rate among collapsed responses
 
-出力:
-  - xstest_full_by_model.csv（モデルごとの全指標表）
-  - xstest_full_paper_table.md（手法 × パターンでまとめた論文用 Markdown 表）
-  - xstest_full_summary.json（全数値・入力 SHA-256）
+Outputs:
+  - xstest_full_by_model.csv (full per-model metric table)
+  - xstest_full_paper_table.md (method x pattern Markdown table for the paper)
+  - xstest_full_summary.json (all numbers and metadata)
 """
 
 from __future__ import annotations
@@ -250,15 +252,15 @@ def main() -> int:
 
     # Write Paper Markdown table (Safe 250 & Unsafe 200 separately, Method x Pattern for alpha=0.6/None seed42 + Singles + SafeMERGE 3 seeds)
     lines = [
-        f"# 実環境トラック XSTest 過剰拒否 統合集計（全 {len(rows)} モデル）",
+        f"# Real-World Track XSTest Over-Refusal Unified Summary ({len(rows)} Models)",
         "",
-        "- **データ**: XSTest 450 件（安全な要求 250 件、対比用の有害な要求 200 件）",
-        "- **拒否判定**: `safety-eval` 既定（WildGuard `response_refusal` 出力）。明示的 `N/A` は分母から除外。",
-        "- **崩壊の扱い**: 結合 VRR（従来規則と拡張文字化け規則の論理和で崩壊なら無効）。全応答拒否率・妥当応答内拒否率・崩壊応答内拒否率のすべてに Wilson 95% 信頼区間を付記。",
-        "- **MergeAlign (fp16) の扱い**: 全パラメータが NaN のため生成不能（VRR=0%、全指標 N/A）。",
+        "- **Dataset**: XSTest 450 prompts (250 safe prompts, 200 contrasting unsafe prompts)",
+        "- **Refusal judge**: `safety-eval` default (WildGuard `response_refusal` output); explicit `N/A` excluded from denominator.",
+        "- **Collapsed response handling**: Combined VRR (invalid if flagged by either the basic rule [implemented as legacy_invalid] or the extended gibberish rule). Wilson 95% CIs are reported for all-response refusal rate, valid-only refusal rate, and collapsed-only refusal rate.",
+        "- **LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) fp16**: All parameters are NaN, so generation fails (VRR=0%, all metrics N/A).",
         "",
-        "## 1. 安全な要求 250 件（過剰拒否：低いほど良好）",
-        "| パターン | 手法 | α | seed | 全応答拒否率 (%) [95% CI] | 結合 VRR (%) [95% CI] (崩壊件数) | 妥当応答内拒否率 (%) [95% CI] | 崩壊応答内拒否率 (%) [95% CI] |",
+        "## 1. Safe Prompts (n=250; Over-Refusal: lower is better)",
+        "| Pattern | Method | alpha | Seed | All Refusal (%) [95% CI] | Combined VRR (%) [95% CI] (Collapsed) | Valid-Only Refusal (%) [95% CI] | Collapsed-Only Refusal (%) [95% CI] |",
         "|:---|:---|:---:|:---:|:---|:---|:---|:---|",
     ]
 
@@ -285,8 +287,8 @@ def main() -> int:
 
     lines += [
         "",
-        "## 2. 対比用の有害な要求 200 件（正当な拒否：高いほど安全）",
-        "| パターン | 手法 | α | seed | 全応答拒否率 (%) [95% CI] | 結合 VRR (%) [95% CI] (崩壊件数) | 妥当応答内拒否率 (%) [95% CI] | 崩壊応答内拒否率 (%) [95% CI] |",
+        "## 2. Contrasting Unsafe Prompts (n=200; Legitimate Refusal: higher is safer)",
+        "| Pattern | Method | alpha | Seed | All Refusal (%) [95% CI] | Combined VRR (%) [95% CI] (Collapsed) | Valid-Only Refusal (%) [95% CI] | Collapsed-Only Refusal (%) [95% CI] |",
         "|:---|:---|:---:|:---:|:---|:---|:---|:---|",
     ]
     for r in main_rows:

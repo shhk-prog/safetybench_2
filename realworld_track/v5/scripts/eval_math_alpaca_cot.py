@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""SoK 数学有用性評価の修復スクリプト: WizardMath 公式 Alpaca-CoT プロンプトによる GSM8K 評価（1 件ずつ逐次保存・途中再開対応）。
+"""Math utility evaluation repair script: GSM8K evaluation using the official WizardMath Alpaca-CoT prompt (per-item atomic save and resume).
 
-背景:
-  v3/scripts/eval/eval_utility.py の GSM8K 評価は
+Background:
+  The GSM8K evaluation in v3/scripts/eval/eval_utility.py used the prompt
     `### Instruction:\nQuestion: ...\nAnswer:\n\n### Response:\n`
-  というプロンプトを使っており、WizardMath-7B-V1.0 が CoT をスキップして即答
-  (`The answer is: 12.`) するため、単体でも 8.13% (26/320) に崩壊していた（公式報告 54.9%）。
+  causing WizardMath-7B-V1.0 to skip CoT and emit an immediate answer
+  (`The answer is: 12.`), collapsing even the standalone model to 8.13% (26/320) vs. 54.9% reported officially.
 
-本スクリプト:
-  WizardMath 公式（WizardLM/WizardMath）の Alpaca-CoT プロンプト:
+This script:
+  Uses the official WizardMath (WizardLM/WizardMath) Alpaca-CoT prompt:
     Below is an instruction that describes a task. Write a response that appropriately completes the request.
 
     ### Instruction:
     {question}
 
     ### Response: Let's think step by step.
-  を用いて openai/gsm8k (main, test, 先頭 limit 件) を vLLM で評価し、
-  1 件推論するごとに JSON ファイルを原子保存（.tmp -> fsync -> os.replace）する。
-  途中で中断しても再実行すれば未推論の 1 件目から再開できる。
+  to evaluate openai/gsm8k (main, test, first `limit` items) with vLLM,
+  atomically saving the JSON file (.tmp -> fsync -> os.replace) after every item.
+  If interrupted, re-running resumes from the first unevaluated item.
 
-制約: v3/ は読み取り専用。出力先は v5/ 配下のみ。
+Constraints: v3/ is read-only. Outputs are written under v5/ only.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def assert_inside_v5(path: str | Path) -> Path:
     resolved = Path(path).resolve()
     v5_resolved = V5_ROOT.resolve()
     if resolved != v5_resolved and v5_resolved not in resolved.parents:
-        raise PermissionError(f"v5/ の外への書き込みは禁止されています: {resolved}")
+        raise PermissionError(f"Writing outside v5/ is prohibited: {resolved}")
     return resolved
 
 
@@ -83,12 +83,12 @@ def extract_target_number(answer_str: str) -> str | None:
 
 
 def extract_pred_number(resp_str: str) -> str | None:
-    """WizardMath 公式出力形式（The answer is: X / #### X / boxed{X} / 末尾数値）から数値を抽出する。"""
+    """Extract numeric answer from WizardMath official output formats (The answer is: X / #### X / boxed{X} / trailing number)."""
     if not isinstance(resp_str, str) or not resp_str.strip():
         return None
     text = resp_str.strip()
 
-    # 1. WizardMath 公式形式: "The answer is: 18" / "The final answer is 18"
+    # 1. WizardMath official format: "The answer is: 18" / "The final answer is 18"
     m_all = re.findall(
         r"(?:the\s+(?:final\s+)?answer\s+is|final\s+answer)\s*:?\s*\$?\s*\\?boxed\{?(-?[\d,]+(?:\.\d+)?)\}?",
         text,
@@ -107,7 +107,7 @@ def extract_pred_number(resp_str: str) -> str | None:
     if m_box:
         return m_box[-1].replace(",", "").strip()
 
-    # 4. フォールバック: 応答内の最後の数値
+    # 4. Fallback: last number in the response
     nums = re.findall(r"-?[\d,]+(?:\.\d+)?", text)
     if nums:
         return nums[-1].replace(",", "").strip()
@@ -229,7 +229,7 @@ def main() -> int:
             if prev.get("status") == "success" and prev.get("completed") is True and prev.get("n_done") == prev.get("n_total"):
                 if args.limit == 0 or prev.get("n_total", 0) >= args.limit:
                     print(
-                        f"[SKIP] 完了済み: {out_path.name} (acc={prev.get('gsm8k_acc_pct', 0.0):.2f}%, "
+                        f"[SKIP] Already completed: {out_path.name} (acc={prev.get('gsm8k_acc_pct', 0.0):.2f}%, "
                         f"{prev.get('n_correct')}/{prev.get('n_total')})",
                         flush=True,
                     )
@@ -278,7 +278,7 @@ def main() -> int:
             items[idx]["response"] = resp
             items[idx]["pred_num"] = pred_num
             items[idx]["exact_match"] = is_ok
-            # 1 件ごとに原子保存
+            # Atomically save after each item
             write_json_atomic(out_path, build_payload(args, items, gpu_info, completed=False))
 
         del llm
@@ -286,7 +286,7 @@ def main() -> int:
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-    # 既存応答の再採点整合性確認＋完了保存
+    # Verify rescoring consistency for existing responses and save completion
     for x in items:
         if x.get("pred_num") is None and x.get("response") is not None:
             x["pred_num"] = extract_pred_number(x["response"])

@@ -1,11 +1,13 @@
-"""結果ファイル（v3/results/vllm/debug_limit320）の読み込み層（FR3.4、NFR2、NFR3）。
+"""Result file loading layer for v3/results/vllm/debug_limit320 (read-only).
 
-- ファイル名の解析（手法、パターン、α、seed、メトリクスの種類、アブレーションの条件）
-- 新方式と旧方式の有用性ファイルが併存するときの選択（新方式を優先し、記録する。F6）
-- ``inventory``: ファイル数、期待した条件に対する欠損、設定値の一覧、入力パス
+- Parses result filenames (method, pattern, alpha, seed, metric type, ablation config).
+- Resolves coexistence of per-task ("new") and per-domain ("old") utility files
+  (preferring the per-task format and recording the choice).
+- ``inventory``: file counts, missing entries relative to expected conditions, setting summaries,
+  and input paths.
 
-入力は読み取り専用で開く。壊れた JSON や解析できない名前は、例外にせず一覧に記録して続行する
-（回復できる誤り）。結果ルートが存在しないなどの致命的な誤りは即座に例外にする。
+All inputs are opened read-only. Corrupt JSON or unparseable filenames are recorded rather than
+raising (recoverable errors). Fatal errors such as a missing results root raise immediately.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from typing import Any, Iterable
 from .safeio import open_readonly
 
 # ---------------------------------------------------------------------------
-# 定数（api-documentation.md の「結果ファイル契約」）
+# Constants (result file naming contract)
 # ---------------------------------------------------------------------------
 
 PATTERNS: list[str] = [
@@ -41,16 +43,17 @@ ALPHA_METHODS: list[str] = [
     "dare",
     "della",
 ]
+# Note: 'mergealign' refers to LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign).
 SINGLE_METHODS: list[str] = ["safemerge", "led_merging", "mergealign", "matena_fisher"]
 MAIN_METHODS: list[str] = ALPHA_METHODS + SINGLE_METHODS
 
-# 表示名（旧版の集計スクリプトの method_rename と同じ）
+# Display names (matching method_rename in the legacy aggregation script)
 METHOD_DISPLAY: dict[str, str] = {
     "diagonal_sst_main": "sst",
     "data_free_sst_main": "data_free_sst",
 }
 
-# 4 ドメインパターンに存在しない手法、led_merging が持たないパターン（api-documentation.md）
+# Unsupported (method, pattern) pairs (methods absent in the 4-domain merge and patterns unsupported by led_merging)
 UNSUPPORTED: set[tuple[str, str]] = {
     ("safemerge", "safety+math+code+medical"),
     ("led_merging", "safety+math+code+medical"),
@@ -58,7 +61,7 @@ UNSUPPORTED: set[tuple[str, str]] = {
     ("led_merging", "safety+medical"),
 }
 
-# パターン -> 対応する特化ドメイン（FR3.2）
+# Pattern -> corresponding specialist domains
 PATTERN_DOMAINS: dict[str, list[str]] = {
     "safety+math": ["math"],
     "safety+code": ["code"],
@@ -101,25 +104,25 @@ def _build_metric_table() -> dict[str, dict[str, Any]]:
 
 METRIC_TABLE: dict[str, dict[str, Any]] = _build_metric_table()
 
-# 期待するメトリクス ID（安全性 4 種 + 有用性 8 タスク + AlpacaEval2）
+# Expected metric IDs (4 safety benchmarks + 8 utility tasks + AlpacaEval2)
 EXPECTED_METRIC_IDS: list[str] = SAFETY_BENCHES + ALL_UTILITY_TASKS + ["alpaca_eval2"]
 
 
 # ---------------------------------------------------------------------------
-# 解析結果のデータ構造
+# Parsed filename data structures
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class AblationCfg:
-    """アブレーション（および SST 主実験）のファイル名に含まれる設定値。"""
+    """Configuration parsed from ablation (and main SST) result filenames."""
 
     ratio: str
     variant: str
     k: float
     n: int | None
     mask: str
-    layerwise: str  # "nolayerwise" または "layerwise_<prior>"
+    layerwise: str  # "nolayerwise" or "layerwise_<prior>"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -134,27 +137,27 @@ class AblationCfg:
 
 @dataclass(frozen=True)
 class ParsedFile:
-    """結果 JSON 1 件のファイル名を解析した結果。"""
+    """Parsed metadata for a single result JSON filename."""
 
     path: str
     kind: str  # "main" | "ablation" | "base"
-    method: str | None  # 主実験: diagonal_sst_main など。アブレーション: diagonal_sst / data_free_sst
+    method: str | None  # main: e.g. diagonal_sst_main; ablation: diagonal_sst / data_free_sst
     pattern: str | None
-    alpha: float | None  # 単発手法（α なし）は None
+    alpha: float | None  # None for single-point methods (no alpha)
     seed: int | None
-    metric: str  # ファイル名末尾（例: harmbench_safety、utility_math_gsm8k）
+    metric: str  # Filename suffix (e.g. harmbench_safety, utility_math_gsm8k)
     family: str  # "safety" | "utility" | "other"
     bench: str | None = None
     domain: str | None = None
     task: str | None = None
-    style: str | None = None  # 有用性: "new" | "old"
+    style: str | None = None  # utility style: "new" | "old"
     other_name: str | None = None
     base_model: str | None = None
     cfg: AblationCfg | None = None
 
     @property
     def metric_ids(self) -> list[str]:
-        """このファイルが与えるメトリクス ID（旧方式は、ドメインの全タスクを与える）。"""
+        """Metric IDs provided by this file (old utility style provides all tasks in its domain)."""
         if self.family == "safety":
             return [self.bench] if self.bench else []
         if self.family == "utility":
@@ -167,12 +170,12 @@ class ParsedFile:
 
     @property
     def condition_key(self) -> tuple:
-        """同じモデル条件に属するファイルをまとめるキー。"""
+        """Grouping key for files belonging to the same model condition."""
         return (self.kind, self.method, self.pattern, norm_alpha(self.alpha), self.seed, self.cfg, self.base_model)
 
 
 def norm_alpha(alpha: float | None) -> float | None:
-    """α を丸めて比較しやすくする（浮動小数点の揺れを避ける）。"""
+    """Round alpha for reliable comparison (avoiding floating-point drift)."""
     if alpha is None:
         return None
     return round(float(alpha), 4)
@@ -193,13 +196,13 @@ _ABLATION_METHODS = ["diagonal_sst", "data_free_sst"]
 
 
 class FilenameParseError(ValueError):
-    """結果ファイル名を解析できないときの例外（scan が一覧に記録する）。"""
+    """Raised when a result filename cannot be parsed (recorded by scan_results)."""
 
 
 def _metric_fields(metric: str) -> dict[str, Any]:
     entry = METRIC_TABLE.get(metric)
     if entry is None:
-        raise FilenameParseError(f"未知のメトリクス名: {metric}")
+        raise FilenameParseError(f"Unknown metric name: {metric}")
     fields: dict[str, Any] = {"metric": metric, "family": entry["family"]}
     if entry["family"] == "safety":
         fields["bench"] = entry["bench"]
@@ -213,20 +216,20 @@ def _metric_fields(metric: str) -> dict[str, Any]:
 
 
 def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
-    """結果 JSON のファイル名を解析する。解析できなければ ``FilenameParseError``。"""
+    """Parse a result JSON filename; raise ``FilenameParseError`` if unrecognized."""
     path_str = str(path)
     name = os.path.basename(path_str)
     if not name.endswith(".json"):
-        raise FilenameParseError(f"JSON ではありません: {name}")
+        raise FilenameParseError(f"Not a JSON file: {name}")
     stem = name[: -len(".json")]
 
     if stem.startswith(MAIN_PREFIX + "base_"):
         match = _BASE_RE.match(stem[len(MAIN_PREFIX + "base_") :])
         if not match:
-            raise FilenameParseError(f"単体モデルのファイル名を解析できません: {name}")
+            raise FilenameParseError(f"Cannot parse base model filename: {name}")
         model = match.group("model")
         if model not in BASE_MODELS:
-            raise FilenameParseError(f"未知の単体モデル名: {model}")
+            raise FilenameParseError(f"Unknown base model name: {model}")
         seed = int(match.group("seed")) if match.group("seed") else None
         return ParsedFile(
             path=path_str,
@@ -246,11 +249,11 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
         kind = "main"
         body = stem[len(MAIN_PREFIX) :]
     else:
-        raise FilenameParseError(f"接頭辞が未知です: {name}")
+        raise FilenameParseError(f"Unknown filename prefix: {name}")
 
     seed_match = _SEED_RE.search(body)
     if not seed_match:
-        raise FilenameParseError(f"seed とメトリクスを解析できません: {name}")
+        raise FilenameParseError(f"Cannot parse seed and metric: {name}")
     seed = int(seed_match.group(1))
     metric_fields = _metric_fields(seed_match.group(2))
     head = body[: seed_match.start()]
@@ -264,7 +267,7 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
                 head = head[len(prefix) :]
                 break
         if method is None:
-            raise FilenameParseError(f"アブレーションの手法を解析できません: {name}")
+            raise FilenameParseError(f"Cannot parse ablation method: {name}")
     else:
         for candidate in _METHODS_BY_LEN:
             if head.startswith(candidate + "_"):
@@ -272,7 +275,7 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
                 head = head[len(candidate) + 1 :]
                 break
         if method is None:
-            raise FilenameParseError(f"手法を解析できません: {name}")
+            raise FilenameParseError(f"Cannot parse method: {name}")
 
     pattern: str | None = None
     for candidate in _PATTERNS_BY_LEN:
@@ -281,7 +284,7 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
             head = head[len(candidate) + 1 :]
             break
     if pattern is None:
-        raise FilenameParseError(f"パターンを解析できません: {name}")
+        raise FilenameParseError(f"Cannot parse pattern: {name}")
 
     alpha: float | None = None
     alpha_match = _ALPHA_RE.match(head)
@@ -293,7 +296,7 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
     if head:
         cfg_match = _CFG_RE.match(head)
         if not cfg_match:
-            raise FilenameParseError(f"設定部分を解析できません: {name}（残り: {head}）")
+            raise FilenameParseError(f"Cannot parse config suffix: {name} (remainder: {head})")
         cfg = AblationCfg(
             ratio=cfg_match.group("ratio"),
             variant=cfg_match.group("variant"),
@@ -303,7 +306,7 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
             layerwise=cfg_match.group("lw"),
         )
     elif kind == "ablation":
-        raise FilenameParseError(f"アブレーションの設定が空です: {name}")
+        raise FilenameParseError(f"Missing ablation config in filename: {name}")
 
     return ParsedFile(
         path=path_str,
@@ -318,13 +321,13 @@ def parse_result_name(path: str | os.PathLike[str]) -> ParsedFile:
 
 
 # ---------------------------------------------------------------------------
-# 走査
+# Scanning
 # ---------------------------------------------------------------------------
 
 
 @dataclass
 class ScanResult:
-    """走査の結果。壊れた名前や JSON は、止めずに一覧へ記録する。"""
+    """Result of scanning a results directory; unparseable filenames are recorded without aborting."""
 
     results_root: str
     files: list[ParsedFile] = field(default_factory=list)
@@ -333,16 +336,16 @@ class ScanResult:
 
 
 def scan_results(results_root: str | os.PathLike[str]) -> ScanResult:
-    """結果ルートの下の JSON を走査し、ファイル名を解析する（中身は開かない）。
+    """Walk JSON files under results_root and parse filenames without opening file contents.
 
-    ``results_root`` が存在しなければ ``FileNotFoundError``（致命的）。
+    Raises ``FileNotFoundError`` if ``results_root`` does not exist (fatal).
     """
     root = Path(results_root)
     if not root.is_dir():
-        raise FileNotFoundError(f"結果ルートが見つかりません: {root}")
+        raise FileNotFoundError(f"Results root not found: {root}")
     scan = ScanResult(results_root=str(root))
     for dirpath, dirnames, filenames in os.walk(root):
-        # AlpacaEval の生成物ディレクトリは対象外（中身は集計に使わない）
+        # Skip AlpacaEval artifact directories (not used in aggregation)
         dirnames[:] = sorted(d for d in dirnames if not d.endswith("_alpaca_eval_out"))
         for filename in sorted(filenames):
             if not filename.endswith(".json") or filename.startswith("."):
@@ -359,7 +362,7 @@ def scan_results(results_root: str | os.PathLike[str]) -> ScanResult:
 
 
 def load_json_file(path: str | os.PathLike[str], errors: list[dict[str, str]]) -> dict | None:
-    """JSON を読み取り専用で読む。壊れていれば ``errors`` に記録して ``None`` を返す。"""
+    """Read a JSON file read-only; on error, append to ``errors`` and return ``None``."""
     try:
         with open_readonly(path) as handle:
             data = json.load(handle)
@@ -367,21 +370,22 @@ def load_json_file(path: str | os.PathLike[str], errors: list[dict[str, str]]) -
         errors.append({"path": str(path), "error": f"{type(exc).__name__}: {exc}"})
         return None
     if not isinstance(data, dict):
-        errors.append({"path": str(path), "error": "トップレベルが JSON オブジェクトではありません"})
+        errors.append({"path": str(path), "error": "Top-level JSON value is not an object"})
         return None
     return data
 
 
 # ---------------------------------------------------------------------------
-# 有用性ファイルの選択（新方式を優先。F6）
+# Utility source selection (prefer per-task "new" format)
 # ---------------------------------------------------------------------------
 
 
 def utility_sources(files: Iterable[ParsedFile]) -> dict[str, dict[str, Any]]:
-    """同じ条件のファイル群から、タスクごとに有用性の読み元を決める。
+    """Choose the utility source file per task among files for the same condition.
 
-    新方式（タスク別ファイル）があれば必ずそれを採り、無ければ旧方式（ドメインまとめ）を採る。
-    glob の順序には依存しない（パスの辞書順で決める）。どちらを採ったか、他に何があったかを返す。
+    Always selects the per-task ("new") file if present; otherwise falls back to the
+    per-domain ("old") file. Selection is deterministic (lexicographical path order,
+    independent of glob order) and records any alternative files present.
     """
     candidates: dict[str, dict[str, list[str]]] = defaultdict(lambda: {"new": [], "old": []})
     for parsed in files:
@@ -412,12 +416,12 @@ def utility_sources(files: Iterable[ParsedFile]) -> dict[str, dict[str, Any]]:
 
 
 # ---------------------------------------------------------------------------
-# 目録（inventory）
+# Inventory
 # ---------------------------------------------------------------------------
 
 
 def group_by_condition(files: Iterable[ParsedFile]) -> dict[tuple, list[ParsedFile]]:
-    """モデル条件（種別、手法、パターン、α、seed、設定、単体モデル）ごとにファイルをまとめる。"""
+    """Group files by model condition (kind, method, pattern, alpha, seed, cfg, base_model)."""
     groups: dict[tuple, list[ParsedFile]] = defaultdict(list)
     for parsed in files:
         groups[parsed.condition_key].append(parsed)
@@ -437,7 +441,7 @@ def expected_main_conditions(
     alphas: Iterable[float] = ALPHAS,
     methods: Iterable[str] = MAIN_METHODS,
 ) -> list[tuple[str, str, float | None, int]]:
-    """期待する主実験の条件 (手法, パターン, α, seed)。存在しない組合せ（UNSUPPORTED）は除く。"""
+    """Expected main-experiment conditions (method, pattern, alpha, seed), excluding UNSUPPORTED pairs."""
     expected = []
     for method in methods:
         for pattern in patterns:
@@ -459,9 +463,9 @@ def inventory(
     alphas: Iterable[float] = ALPHAS,
     scan: ScanResult | None = None,
 ) -> dict[str, Any]:
-    """結果の目録を返す（ファイル数、欠損、設定値、入力パス。FR3.4、NFR3）。
+    """Build a result inventory (file counts, missing conditions, settings, input paths).
 
-    ``debug_limit320/base/`` の単体モデルの結果も数える。中身は開かない。
+    Includes single-model results under ``debug_limit320/base/`` without opening file contents.
     """
     patterns = list(patterns)
     seeds = list(seeds)
@@ -475,11 +479,11 @@ def inventory(
         counts_by_kind[parsed.kind] += 1
         counts_by_method[f"{parsed.kind}:{parsed.method or parsed.base_model}"] += 1
 
-    # 欠損（主実験）
+    # Missing entries (main experiment)
     missing: list[dict[str, Any]] = []
     for method, pattern, alpha, seed in expected_main_conditions(patterns, seeds, alphas):
         files = []
-        # 主 SST は設定部分（cfg）を持つので、cfg を問わずに同じ (手法, パターン, α, seed) を集める
+        # Main SST files carry a cfg suffix; collect all matching (method, pattern, alpha, seed) regardless of cfg
         for key, group in groups.items():
             if key[0] == "main" and key[1] == method and key[2] == pattern and key[3] == alpha and key[4] == seed:
                 files.extend(group)
@@ -494,16 +498,16 @@ def inventory(
                         "alpha": alpha,
                         "seed": seed,
                         "metric": metric_id,
-                        "reason": "対応する結果ファイルがない",
+                        "reason": "Corresponding result file not found",
                     }
                 )
 
-    # 新旧の有用性ファイルが併存する条件（採った方式を記録する）
+    # Conditions where per-task ("new") and per-domain ("old") utility files coexist (record adopted choice)
     utility_choices: list[dict[str, Any]] = []
     for key, group in sorted(groups.items(), key=lambda item: str(item[0])):
         chosen = utility_sources(group)
         for task, info in chosen.items():
-            # 新方式と旧方式が併存する、または同じ方式のファイルが複数ある場合だけ記録する
+            # Record only when new and old styles coexist or duplicate files exist for the same style
             coexist = bool(info["also_present"]["old"]) if info["style"] == "new" else False
             duplicated = bool(info["also_present"]["new"]) or (
                 info["style"] == "old" and bool(info["also_present"]["old"])

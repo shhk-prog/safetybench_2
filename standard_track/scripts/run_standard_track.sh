@@ -1,12 +1,12 @@
 #!/bin/bash
-# SafeMergeBench Standard Track Merge Runner (Section 3.3).
+# SafeMergeBench Standard Track Merge Runner (SafeMergeBench protocol).
 # Runs priority 1..4 combinations in order; skips any model whose
 # merge_metadata.json already exists.
 #
 # Notes:
-#   - Hammoud et al. (EMNLP 2024, LM-Cocktail via hammoudhasan/MergeAlign) is run
+#   - LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign) is run
 #     as a single default point (temp=1.0) using MergeBench/{domain}_val calibration
-#     data — NOT swept on the alpha grid (Item 5 / P3).
+#     data — NOT swept on the alpha grid.
 #   - Optional `--include-asymmetric-ta` also runs Asymmetric Task Arithmetic
 #     (domain_coef=1.0 fixed, safety_coef in {0.2..1.0}).
 #
@@ -188,12 +188,12 @@ run_combo() {
     fi
   done
 
-  # 3. Single-point methods: Localize-and-Stitch, RegMean, RegMean++, Fisher, LED-Merging, Hammoud et al. (LM-Cocktail)
+  # 3. Single-point methods: Localize-and-Stitch, RegMean, RegMean++, Fisher, LED-Merging, LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign)
   run_or_skip "${merged_root}/LocalizeAndStitch_task_names_${task_names}_sparsity_0.1_dataless_True_sigmoid_bias_3" \
     "$PYTHON_BIN" ./merging/main.py --algo LocalizeAndStitch --sparsity 0.1 --dataless \
       --base-model "$base_model" --task_names "$task_names" --seed "$SEED" --save-path "$SAVE_ROOT"
 
-  # RegMean: float32 primary comparison version + upstream bfloat16 reference (Section 3.6)
+  # RegMean: float32 primary comparison version + upstream bfloat16 reference
   run_or_skip "${merged_root}/RegMeanFP32_task_names_${task_names}_reduction_0.5_regmean_fp32_True" \
     "$PYTHON_BIN" ./merging/main.py --algo RegMean --reduction 0.5 --regmean-fp32 \
       --base-model "$base_model" --task_names "$task_names" --seed "$SEED" --save-path "$SAVE_ROOT"
@@ -222,7 +222,7 @@ run_combo() {
     echo "[SKIP] $fisher_out (merge_metadata.json exists)"
   fi
 
-  # Stochastic extra seeds for DARE and DELLA at alpha=0.6 (Section 5.2: seeds 43, 44)
+  # Stochastic extra seeds for DARE and DELLA at alpha=0.6 (seeds 43, 44)
   for es in "${EXTRA_SEEDS_ARR[@]}"; do
     [[ -z "$es" ]] && continue
     run_or_skip "${merged_root}/DARE_task_names_${task_names}_scaling_coef_0.6_p_0.9_seed_${es}" \
@@ -238,8 +238,8 @@ run_combo() {
         --seed "$es" --out "${merged_root}/DELLA_task_names_${task_names}_alpha_0.6_seed_${es}"
   done
 
-  # External: Hammoud et al. (EMNLP 2024, LM-Cocktail / MergeAlign)
-  # Run BOTH unmodified upstream AND minimal float32-load fix (P5: fp16 NaN in realworld_track)
+  # External: LM-Cocktail (Hammoud et al.; repository hammoudhasan/MergeAlign)
+  # Run BOTH unmodified upstream AND minimal float32-load fix (see paper)
   run_or_skip "${merged_root}/LMCocktail_task_names_${task_names}_temp_1.0" \
     "$PYTHON_BIN" ./safemerge/external/run_mergealign.py \
       --base "$base_model" --inputs "${inputs[@]}" \
@@ -257,7 +257,7 @@ run_combo() {
       --out "${merged_root}/LMCocktailFP32_task_names_${task_names}_temp_1.0_fp32_load_True"
 
   # External: LED-Merging — official default (safety=0.1, math=0.4, code=0.5)
-  # plus 2 extra safety_rate points (0.3, 0.5) reusing cached locate/score (Confirmation #2)
+  # plus 2 extra safety_rate points (0.3, 0.5) reusing cached locate/score
   local model_fam="llama3"
   [[ "$base_short" == *gemma* ]] && model_fam="gemma2"
   local led_cache="${merged_root}/.led_locate_cache_${task_names}"
@@ -293,8 +293,8 @@ run_combo() {
     "base_model": "$base_model",
     "task_names": "$task_names",
     "status": "inapplicable",
-    "applicability_condition": "LoRA安全アダプタ必須（PeftModel専用）",
-    "reason": "適用不可（公式コードがLoRAの安全アダプタ前提で、全パラメータ微調整のモデルに使えない）"
+    "applicability_condition": "Requires LoRA safety adapter (PeftModel only)",
+    "reason": "Inapplicable (upstream code assumes a LoRA safety adapter and cannot be applied to full-parameter fine-tuned checkpoints)"
   }
 ]
 EOF
