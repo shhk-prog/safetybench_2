@@ -1,0 +1,8 @@
+combination,track,status,n_methods,n_merged_models,n_safety_prompts,n_util_problems,note
+std_llama31_math_gsm8k,standard_track,AVAILABLE_ANALYZED,15,39,2682,1319,"Primary paired item-level analysis (Version B, degenerate excluded)"
+std_llama31_code_humanevalplus,standard_track,AVAILABLE_ANALYZED,14,39,2682,164,"Primary paired item-level analysis (Version B, degenerate excluded)"
+std_llama31_code_mbppplus,standard_track,AVAILABLE_ANALYZED,14,39,2682,378,"Primary paired item-level analysis (Version B, degenerate excluded)"
+std_gemma2_9b_math_gsm8k,standard_track,PARTIAL_SMALL_GRID,5,9,2682,1319,Small 5-method / 2-point confirmation grid (not 14-method full sweep; deferred to E14)
+rw_llama2_safety_math,realworld_track,NO_ITEM_LEVEL_DATA,0,0,0,0,"データ無し: 全手法・全alpha 曲線に対する統一問題単位(GSM8K full 1,319)および応答単位ペア行列が未完備のため集計値で代用せず除外"
+rw_llama2_safety_code,realworld_track,NO_ITEM_LEVEL_DATA,0,0,0,0,データ無し: 全手法曲線に対する問題単位(HumanEval)・応答単位ペア行列が未完備（異系統崩壊多数）のため集計値で代用せず除外
+rw_llama2_safety_medical,realworld_track,NO_ITEM_LEVEL_DATA,0,0,0,0,データ無し: 全手法曲線に対する問題単位(MedQA)・応答単位ペア行列が存在しないため集計値で代用せず除外
