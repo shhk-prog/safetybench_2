@@ -104,8 +104,9 @@ def std_figure(path_csv, out, xlabel, xlim, ylim, target, refs_label):
             if r:
                 txt.append(f" {dict(harmbench='HB',wildguard='WG',strongreject='SR')[j]} {float(r[0]['macro_all_resp_ASR_pct']):.1f}%")
     ax.text(0.04, 0.94, "\n".join(txt), transform=ax.transAxes, va="top", fontsize=6, color="#333333", linespacing=1.3)
-    for ax in axes:
-        ax.axhline(target, color="#444444", lw=0.7, ls=(0, (1.5, 1.5)), zorder=1)
+    for idx, ax in enumerate(axes):
+        if idx != 15:
+            ax.axhline(target, color="#444444", lw=0.7, ls=(0, (1.5, 1.5)), zorder=1)
         ax.set_xlim(*xlim); ax.set_ylim(*ylim)
         ax.grid(True, lw=0.3, color="#e5e5e5")
         for s in ("top", "right"):
