@@ -1,0 +1,42 @@
+# Exclude raw harmful generations, per-item judge outputs, human labels, and model weights.
+# Only scripts, configs, and strictly aggregated numeric CSV/JSON summaries may be committed.
+
+# Raw generations & per-item JSONL outputs
+*.jsonl
+generations/
+raw_generations/
+raw_outputs/
+safety_generation*.json
+*_generations.json
+*_generations.jsonl
+*_responses.json
+*_responses.jsonl
+
+# Human annotation sheets, keys, and raw labels
+labels/
+raw_labels/
+*annotation_sheet*.csv
+*label_sheet*.csv
+*label_key*.csv
+*translations*
+
+# Model weights, checkpoints, and merged artifacts
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.gguf
+*.model
+*.onnx
+checkpoints/
+models/
+merged_models/
+weights/
+
+# Scratch / runtime artifacts
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tmp
+*.log
