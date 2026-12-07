@@ -681,7 +681,10 @@ class TestV2Rules(unittest.TestCase):
             self.assertAlmostEqual(pts[0]["cond_ASR"], hb["cond_ASR"], places=6)
 
     def test_section4_2_and_4_4_weight_degeneration_and_lineage_fail(self):
-        import torch
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("torch not installed; install CPU PyTorch to run weight-level gate test")
 
         torch.manual_seed(0)
         base_w = torch.randn(32, 32)

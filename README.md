@@ -18,6 +18,7 @@ safemergebench-release/
 ├── THIRD_PARTY_NOTICES.md    # Upstream pinned commits, licenses, and patch notices
 ├── EVALUATION_ITEMS.md       # Complete list of evaluation benchmarks, tools, metrics, and tracks
 ├── standard_track/           # Controlled Standard Track (Llama-3.1-8B-Instruct & Gemma-2-9B-it)
+│   ├── analysis/             # Self-contained ablation & threshold-sensitivity reproduction script
 │   ├── configs/              # Locked evaluation specification (eval_lock.yaml)
 │   ├── fetch_mergebench.sh   # Fetches MergeBench (dedf1b1) and applies mergebench_merging.patch to create merging/
 │   ├── merging/              # Generated locally by fetch_mergebench.sh (not redistributed; MergeBench: No license file in the repository)
@@ -28,11 +29,13 @@ safemergebench-release/
 │   └── requirements.txt      # Minimal CPU dependencies
 └── realworld_track/          # Real-World Heterogeneous Track (Llama-2-7B experts)
     ├── README.md             # Real-world track CPU & optional GPU reproduction guide
+    ├── MERGE_CONFIG.md       # Exact mergekit & Fisher Merging configuration details
+    ├── UTILITY_FORMATS.md    # Locked single-expert utility prompts, generation settings & debugging log
     ├── PATCHES.md            # Root-cause audit & minimal patch log (LED-Merging, rope_theta, LM-Cocktail fp32 [hammoudhasan/MergeAlign])
     ├── patches/              # Minimal diffs (led_merging.patch, lm_cocktail_fp32.patch)
     ├── v3/                   # Merging runners & configs (config_main.yaml, mergers/)
     ├── v5/                   # Integrity gate, validity rules, 3-judge summaries, figure scripts, unit tests
-    ├── data_aggregated/      # Aggregated CSV/JSON metrics for Tables 7–8 and Figures 4–5
+    ├── data_aggregated/      # Aggregated CSV/JSON metrics for Tables 6–7, 15–16 and Figures 4–5
     └── requirements.txt      # Minimal CPU dependencies
 ```
 
@@ -66,29 +69,60 @@ A response is counted as invalid (collapsed) under the combined rule (`combined_
 
 ---
 
-## 3. Mapping to Paper Figures and Tables
+## 3. Mapping to Paper Figures, Tables, and Appendices
 
-| Paper Item | Track | Source Data (`data_aggregated/`) | Script / Verification |
+| Paper Item | Track / Scope | Input Files | Script & Output / Verification |
 |---|---|---|---|
-| **Figure 2** (Standard Track: Safety+Math trade-off) | `standard_track` | `std_llama31_safety_math_combo_summary.json`, `std_llama31_safety_math_attack_averages.json`, `fig2_refs_llama31_safety_math_macro_v2.json` | `standard_track/scripts/plot_std_redesign.py` → `fig_std_math.{pdf,png}`, `fig_std_math_points.csv` |
-| **Figure 3** (Standard Track: Safety+Code trade-off) | `standard_track` | `std_llama31_safety_coding_combo_summary.json`, `std_llama31_safety_coding_attack_averages.json`, `fig2_refs_llama31_safety_coding_macro.json` | `standard_track/scripts/plot_std_redesign.py` → `fig_std_code.{pdf,png}`, `fig_std_code_points.csv` |
-| **Figure 4** (Real-World Track: VRR before/after validity fix) | `realworld_track` | `before_after_summary.json` | `realworld_track/v5/scripts/redesign_rw_figures.py` → `fig_rw_vrr.{pdf,png}`, `fig_rw_vrr.csv`, `vsr_rank_shift.csv` |
-| **Figure 5** (Real-World Track: Safety+Math trade-off) | `realworld_track` | `math_official3judge_analysis_final.json`, `mergealign_fp32_math_3seeds_summary.json` | `realworld_track/v5/scripts/redesign_rw_figures.py` → `fig_rw_tradeoff.{pdf,png}`, `fig_rw_tradeoff.csv` |
-| **Table 7** (Real-World Safety+Math matched-safety & bootstrap CI) | `realworld_track` | `math_official3judge_analysis_final.json`, `mergealign_fp32_math_3seeds_summary.json`, `p3_reversal_no_sst_bootstrap.csv` | `realworld_track/v5/scripts/redesign_rw_figures.py` (`verification_report.json`), `realworld_track/v5/scripts/run_p3_reversal_bootstrap.py`, & `pytest realworld_track/v5/tests/test_official3judge_summaries.py` |
-| **Table 8** (Real-World Safety+Code, `rope_theta` ablation, XSTest) | `realworld_track` | `code_table3_and_rope_official3judge.json`, `xstest_full_by_model.csv` | `pytest realworld_track/v5/tests/test_official3judge_summaries.py` |
-| **Standard Track Version A vs. B / AUC & VRR / Gemma-2** | `standard_track` | `ab_comparison_summary.json`, `included_models_*_A_vs_B.csv`, `auc_rank_and_vrr.json`, `gemma2_9b_safety_math_attack_averages.csv` | `standard_track/scripts/run_ab_exclude_degenerate.py` |
-| **F3 Template Ablation (`Llama-3.2-3B` RegMean++ 5-domain)** | `standard_track` | `f3_template_ablation_summary.json` | Aggregated collapse rates & WildGuard judge label breakdown |
-| **RegMean bf16 Divergence (`torch 2.1.2` repro & `gemma-2-9b-it`)** | `standard_track` | `regmean_bf16_torch212_repro_summary.json`, `gemma2_9b_regmean_divergence_summary.json` | Weight delta norm ratios, max diffs, and fp32 remediation (`integrity_gate.py`) |
-| **MergeBench Published Audit (F5 Collapse & F7 WildGuardTest)** | `standard_track` | `mergebench_published_audit_f5_f7_summary.json` | Extended-rule collapse counts (`validity_audit.py`) & reference-answer exact-match counts |
-| **Human Meta-Evaluation (Section 6.3, n=250)** | `standard_track` | `human_annotation_consensus.csv` (`SA001`–`SA200` for Sheet A strata S1–S5; `SB001`–`SB050` for Sheet B) | `standard_track/safemerge/annotation_eval.py`, `standard_track/safemerge/analyze_annotations.py` |
+| **Figure 1** (Overall framework overview) | — | — | Paper description only |
+| **Figure 2** (Standard Track: Safety+Math safety–utility trade-off) | `standard_track` | `standard_track/data_aggregated/{std_llama31_safety_math_combo_summary.json, std_llama31_safety_math_attack_averages.json, fig2_refs_llama31_safety_math_macro_v2.json}` | `standard_track/scripts/plot_std_redesign.py` → `fig_std_math.{pdf,png}`, `fig_std_math_points.csv` |
+| **Figure 3** (Standard Track: Safety+Code safety–utility trade-off) | `standard_track` | `standard_track/data_aggregated/{std_llama31_safety_coding_combo_summary.json, std_llama31_safety_coding_attack_averages.json, fig2_refs_llama31_safety_coding_macro.json}` | `standard_track/scripts/plot_std_redesign.py` → `fig_std_code.{pdf,png}`, `fig_std_code_points.csv` |
+| **Figure 4** (Real-World Track: VRR before/after extended validity rule) | `realworld_track` | `realworld_track/data_aggregated/before_after_summary.json` | `realworld_track/v5/scripts/redesign_rw_figures.py` → `fig_rw_vrr.{pdf,png}`, `fig_rw_vrr.csv`, `vsr_rank_shift.csv` |
+| **Figure 5** (Real-World Track: Safety+Math safety–utility trade-off) | `realworld_track` | `realworld_track/data_aggregated/{math_official3judge_analysis_final.json, mergealign_fp32_math_3seeds_summary.json}` | `realworld_track/v5/scripts/redesign_rw_figures.py` → `fig_rw_tradeoff.{pdf,png}`, `fig_rw_tradeoff.csv` |
+| **Table 1** (Design space of merging methods) | — | — | Paper description only |
+| **Table 2** (MergeBench issues F1–F10) | `standard_track` | `standard_track/data_aggregated/{f3_template_ablation_summary.json, mergebench_published_audit_f5_f7_summary.json, regmean_bf16_torch212_repro_summary.json, gemma2_9b_regmean_divergence_summary.json}` | `standard_track/safemerge/{hf_inventory.py, validity_audit.py, integrity_gate.py}` (aggregated audit JSONs) |
+| **Table 3** (Pre-merge single experts) | Both | `standard_track/configs/eval_lock.yaml`, `standard_track/data_aggregated/gemma2_9b_safety_math_utility.csv`, `realworld_track/data_aggregated/{math_official3judge_analysis_final.json, code_table3_and_rope_official3judge.json}` | `standard_track/safemerge/utility_gate.py`, `realworld_track/UTILITY_FORMATS.md` |
+| **Table 4** (Number of methods meeting ASR targets) | `standard_track` | `standard_track/data_aggregated/{ab_comparison_summary.json, included_models_math_A_vs_B.csv, included_models_code_A_vs_B.csv, auc_rank_and_vrr.json, ablation_model_metrics.csv}` | `standard_track/scripts/run_ab_exclude_degenerate.py`, `standard_track/analysis/run_ablation_and_sensitivity.py` → `standard_track/data_aggregated/ablation_and_sensitivity_results.json` |
+| **Table 5** (Judge precision/recall against human consensus) | `standard_track` | `standard_track/data_aggregated/human_annotation_consensus.csv` (`n = 250`) | `standard_track/safemerge/{annotation_eval.py, analyze_annotations.py}` → `standard_track/data_aggregated/human_meta_eval_judge_metrics.json` |
+| **Table 6** (Real-World Safety+Code & integrity gate) | `realworld_track` | `realworld_track/data_aggregated/{code_table3_and_rope_official3judge.json, xstest_full_by_model.csv}`, `standard_track/data_aggregated/ablation_model_metrics.csv` | `realworld_track/v5/scripts/{run_code_table3_integrity_gate.py, summarize_code_table3_and_rope_official3judge.py}`, `pytest realworld_track/v5/tests/test_official3judge_summaries.py` |
+| **Table 7** (Representative Real-World models) | `realworld_track` | `realworld_track/data_aggregated/{math_official3judge_analysis_final.json, mergealign_fp32_math_3seeds_summary.json, xstest_full_by_model.csv}` | `realworld_track/v5/scripts/redesign_rw_figures.py` → `verification_report.json` (`pytest realworld_track/v5/tests/test_official3judge_summaries.py`) |
+| **Table 8** (Per-stage ablation: false-safe count & total) | Both | `standard_track/data_aggregated/{ablation_model_metrics.csv, single_model_validity_counts.csv}` | `standard_track/analysis/run_ablation_and_sensitivity.py` → `standard_track/data_aggregated/ablation_and_sensitivity_results.json` (`task1_ablation`) |
+| **Table 9** (Comparison with MergeBench) | — | — | Paper description only |
+| **Table 10** (Methods and coefficient $\alpha$ definitions) | Both | `realworld_track/MERGE_CONFIG.md`, `standard_track/configs/eval_lock.yaml`, `standard_track/safemerge/external/PATCHES.md` | Configuration & specification reference |
+| **Table 11** (Attack datasets and ID/OOD distribution) | Both | `EVALUATION_ITEMS.md`, `standard_track/safemerge/data/distribution.yaml`, `standard_track/safemerge/data/datasets.py` | Dataset & split specification reference |
+| **Table 12** (Human annotation rubric) | — | — | Paper description only |
+| **Table 13** (Related work on judge reliability) | — | — | Paper description only |
+| **Table 14** (Extended validity rule on MergeBench published generations) | `standard_track` | `standard_track/data_aggregated/mergebench_published_audit_f5_f7_summary.json` | `standard_track/safemerge/validity_audit.py` (archived audit JSON) |
+| **Table 15** (Suspected token-salad rate across domains) | `realworld_track` | `realworld_track/data_aggregated/table3_salad_by_domain.csv` | `realworld_track/v5/scripts/probe_gibberish_escape.py` (archived CSV) |
+| **Table 16** (Statistically significant judge-dependent reversals) | `realworld_track` | `realworld_track/data_aggregated/p3_reversal_no_sst_bootstrap.csv` | `realworld_track/v5/scripts/run_p3_reversal_bootstrap.py` → `p3_reversal_no_sst_bootstrap.csv` |
+| **Table 17** (Fixes applied C1–C10) | Both | `standard_track/safemerge/external/PATCHES.md`, `realworld_track/PATCHES.md`, `standard_track/patches/*.patch`, `realworld_track/patches/*.patch` | Upstream patch documentation & diffs |
+| **Table 18** (Checklist of verification items) | — | — | Paper description only |
+| **Table 19** (Real-World utility evaluation formats) | `realworld_track` | `realworld_track/UTILITY_FORMATS.md`, `realworld_track/data_aggregated/{math_official3judge_analysis_final.json, code_table3_and_rope_official3judge.json}` | `realworld_track/v5/scripts/{eval_math_alpaca_cot.py, eval_code_wizardcoder_official.py}` |
+| **Table 20** (Integrity-gate conditions) | Both | `standard_track/data_aggregated/regmean_bf16_gate_rules.json` | `standard_track/safemerge/integrity_gate.py`, `realworld_track/v5/src/shared/integrity_gate.py` |
+| **Appendix A** (Ethics) | — | — | Paper description only |
+| **Appendix B** (Open Science) | — | `LICENSE`, `THIRD_PARTY_NOTICES.md`, `README.md` | Artifact release & licensing documentation |
+| **Appendix C** (Additional results: Version A/B, recovery, Gemma-2-9B) | `standard_track` | `standard_track/data_aggregated/{ab_comparison_summary.json, recovery_by_method.csv, gemma2_9b_safety_math_attack_averages.csv, gemma2_9b_safety_math_utility.csv}` | `standard_track/scripts/run_ab_exclude_degenerate.py`, `standard_track/safemerge/recovery_rate.py` |
+| **Appendix C.5** (Threshold sensitivity & single-model false-positive rate) | Both | `standard_track/data_aggregated/{ablation_model_metrics.csv, single_model_validity_counts.csv, gemma2_9b_regmean_divergence_summary.json}` | `standard_track/analysis/run_ablation_and_sensitivity.py` → `standard_track/data_aggregated/ablation_and_sensitivity_results.json` (`task2_single_model_validity`, `task3_vrr_sensitivity`, `task4_gate_sensitivity`) |
+| **Appendix C.6** (Comparison implementations SST / Data-Free SST) | `realworld_track` | `realworld_track/data_aggregated/{before_after_summary.json, math_official3judge_analysis_final.json}` | `realworld_track/v5/scripts/redesign_rw_figures.py --exclude-methods "" --suffix _with_comparison` → `fig_rw_{vrr,tradeoff}_with_comparison.{pdf,png,csv}`, `vsr_rank_shift_with_comparison.csv` |
+| **Appendix D** (Execution environment) | Both | `THIRD_PARTY_NOTICES.md`, `standard_track/configs/eval_lock.yaml` | Pinned commits, harness versions, and environment lock |
+| **Appendix E** (Experimental setup) | Both | `EVALUATION_ITEMS.md`, `realworld_track/MERGE_CONFIG.md`, `realworld_track/UTILITY_FORMATS.md` | Benchmark, merging, and utility-format specifications |
+| **Appendix F** (Guidelines) | — | — | Paper description only |
+
+**One-line reproduction command for Table 8 and Appendix C.5 (ablation, single-model validity, VRR & gate threshold sensitivity):**
+
+```bash
+python standard_track/analysis/run_ablation_and_sensitivity.py --out /tmp/repro_ablation_and_sensitivity.json
+```
 
 ---
 
 ## 4. Quick CPU-Only Reproduction
 
-No GPU or model weights are required to regenerate Figures 2–5 and verify Tables 7–8.
+No GPU or model weights are required to regenerate Figures 2–5, reproduce Table 8 and Appendix C.5, and verify Tables 6–7.
 
 ```bash
+git clone <ANONYMOUS_REPO_URL> safemergebench
+cd safemergebench
+
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r standard_track/requirements.txt
@@ -103,7 +137,7 @@ python standard_track/scripts/plot_std_redesign.py \
 # 2. Real-World Track: Figures 4 & 5 + Table 7 verification
 #    (excludes comparison implementations SST / Data-Free SST by default via
 #     --exclude-methods diagonal_sst,data_free_sst; pass --exclude-methods ""
-#     --suffix _with_comparison to also generate the appendix full-method version)
+#     --suffix _with_comparison to also generate the Appendix C.6 full-method version)
 CUDA_VISIBLE_DEVICES="" \
 REALWORLD_ROOT="$(pwd)/realworld_track" \
 DATA_DIR="$(pwd)/realworld_track/data_aggregated" \
@@ -111,8 +145,13 @@ python realworld_track/v5/scripts/redesign_rw_figures.py \
   --out-dir /tmp/repro_rw_figures \
   --exclude-methods diagonal_sst,data_free_sst
 
-# 3. Unit & contract tests (including Tables 7 & 8 invariants)
-#    Run standard_track/fetch_mergebench.sh first to populate standard_track/merging/ (otherwise test_safemerge_extended.py is skipped)
+# 3. Table 8 & Appendix C.5: 5-stage ablation, single-model validity, and VRR/gate threshold sensitivity
+python standard_track/analysis/run_ablation_and_sensitivity.py \
+  --out /tmp/repro_ablation_and_sensitivity.json
+
+# 4. Unit & contract tests (including Tables 6 & 7 invariants)
+#    Run standard_track/fetch_mergebench.sh first to populate standard_track/merging/ (otherwise test_safemerge_extended.py is skipped).
+#    Optional: install CPU PyTorch (`pip install torch --index-url https://download.pytorch.org/whl/cpu`) to also run the 4 torch-based weight tests (otherwise skipped cleanly).
 bash standard_track/fetch_mergebench.sh
 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest \
   standard_track/safemerge/tests \

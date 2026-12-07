@@ -6,7 +6,9 @@ import sys
 import types
 from pathlib import Path
 
-import torch
+import pytest
+
+torch = pytest.importorskip("torch", reason="torch not installed; install CPU PyTorch to run LED-Merging weight tests")
 
 V5_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(V5_ROOT / "scripts"))
