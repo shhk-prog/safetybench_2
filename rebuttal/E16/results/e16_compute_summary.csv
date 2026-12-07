@@ -1,0 +1,5 @@
+experiment,runs,wall_time_sec,gpu_hours,peak_vram_gb,n_evaluated,gpu_types,commits
+E01,1,119.095,0.0,0.0,577248,none (CPU),8ecfa17
+E03,1,91.351,0.0,0.0,13,none (CPU),a998757
+E05,2,115.445,0.0,0.0,446373,none (CPU),199c075; f72f34a
+E06,1,17.203,0.0,0.0,386373,none (CPU),1c70858

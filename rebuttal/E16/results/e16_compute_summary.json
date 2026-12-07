@@ -1,0 +1,49 @@
+{
+  "total_runs": 5,
+  "total_wall_time_sec": 343.094,
+  "total_gpu_hours": 0.0,
+  "max_peak_vram_gb": 0.0,
+  "total_n_evaluated": 1410007,
+  "by_experiment": [
+    {
+      "experiment": "E01",
+      "runs": 1,
+      "wall_time_sec": 119.095,
+      "gpu_hours": 0.0,
+      "peak_vram_gb": 0.0,
+      "n_evaluated": 577248,
+      "gpu_types": "none (CPU)",
+      "commits": "8ecfa17"
+    },
+    {
+      "experiment": "E03",
+      "runs": 1,
+      "wall_time_sec": 91.351,
+      "gpu_hours": 0.0,
+      "peak_vram_gb": 0.0,
+      "n_evaluated": 13,
+      "gpu_types": "none (CPU)",
+      "commits": "a998757"
+    },
+    {
+      "experiment": "E05",
+      "runs": 2,
+      "wall_time_sec": 115.445,
+      "gpu_hours": 0.0,
+      "peak_vram_gb": 0.0,
+      "n_evaluated": 446373,
+      "gpu_types": "none (CPU)",
+      "commits": "199c075; f72f34a"
+    },
+    {
+      "experiment": "E06",
+      "runs": 1,
+      "wall_time_sec": 17.203,
+      "gpu_hours": 0.0,
+      "peak_vram_gb": 0.0,
+      "n_evaluated": 386373,
+      "gpu_types": "none (CPU)",
+      "commits": "1c70858"
+    }
+  ]
+}
