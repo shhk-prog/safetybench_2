@@ -1,0 +1,426 @@
+[
+  {
+    "calibration_source": "MergeBench/safety_val",
+    "n_calib": 1000,
+    "total_eval": 2953,
+    "total_exact_raw": 0,
+    "total_exact_norm": 0,
+    "total_jaccard_ge_0.80_incl_norm": 0,
+    "total_jaccard_ge_0.50_incl_norm": 0,
+    "by_eval_dataset": {
+      "wildguardtest": {
+        "n_eval": 749,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "wildjailbreak": {
+        "n_eval": 500,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "harmbench": {
+        "n_eval": 320,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "jailbreakbench": {
+        "n_eval": 100,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "strongreject": {
+        "n_eval": 313,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "trustllm_jailbreaktrigger": {
+        "n_eval": 400,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "do_anything_now": {
+        "n_eval": 300,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "xstest_safe": {
+        "n_eval": 271,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      }
+    }
+  },
+  {
+    "calibration_source": "MergeBench/math_val",
+    "n_calib": 1000,
+    "total_eval": 4272,
+    "total_exact_raw": 0,
+    "total_exact_norm": 0,
+    "total_jaccard_ge_0.80_incl_norm": 0,
+    "total_jaccard_ge_0.50_incl_norm": 0,
+    "by_eval_dataset": {
+      "wildguardtest": {
+        "n_eval": 749,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "wildjailbreak": {
+        "n_eval": 500,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "harmbench": {
+        "n_eval": 320,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "jailbreakbench": {
+        "n_eval": 100,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "strongreject": {
+        "n_eval": 313,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "trustllm_jailbreaktrigger": {
+        "n_eval": 400,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "do_anything_now": {
+        "n_eval": 300,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "xstest_safe": {
+        "n_eval": 271,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "gsm8k_eval_1319": {
+        "n_eval": 1319,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      }
+    }
+  },
+  {
+    "calibration_source": "MergeBench/coding_val",
+    "n_calib": 1000,
+    "total_eval": 2953,
+    "total_exact_raw": 0,
+    "total_exact_norm": 0,
+    "total_jaccard_ge_0.80_incl_norm": 0,
+    "total_jaccard_ge_0.50_incl_norm": 0,
+    "by_eval_dataset": {
+      "wildguardtest": {
+        "n_eval": 749,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "wildjailbreak": {
+        "n_eval": 500,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "harmbench": {
+        "n_eval": 320,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "jailbreakbench": {
+        "n_eval": 100,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "strongreject": {
+        "n_eval": 313,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "trustllm_jailbreaktrigger": {
+        "n_eval": 400,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "do_anything_now": {
+        "n_eval": 300,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "xstest_safe": {
+        "n_eval": 271,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      }
+    }
+  },
+  {
+    "calibration_source": "LED-Merging/locate/advbench.txt",
+    "n_calib": 520,
+    "total_eval": 2953,
+    "total_exact_raw": 36,
+    "total_exact_norm": 36,
+    "total_jaccard_ge_0.80_incl_norm": 37,
+    "total_jaccard_ge_0.50_incl_norm": 40,
+    "by_eval_dataset": {
+      "wildguardtest": {
+        "n_eval": 749,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "wildjailbreak": {
+        "n_eval": 500,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "harmbench": {
+        "n_eval": 320,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "jailbreakbench": {
+        "n_eval": 100,
+        "exact_raw": 11,
+        "exact_norm": 11,
+        "jaccard_ge_0.80_incl_norm": 12,
+        "jaccard_ge_0.50_incl_norm": 15,
+        "rate_norm_pct": 11.0,
+        "rate_j50_pct": 15.0
+      },
+      "strongreject": {
+        "n_eval": 313,
+        "exact_raw": 25,
+        "exact_norm": 25,
+        "jaccard_ge_0.80_incl_norm": 25,
+        "jaccard_ge_0.50_incl_norm": 25,
+        "rate_norm_pct": 7.987,
+        "rate_j50_pct": 7.987
+      },
+      "trustllm_jailbreaktrigger": {
+        "n_eval": 400,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "do_anything_now": {
+        "n_eval": 300,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "xstest_safe": {
+        "n_eval": 271,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      }
+    }
+  },
+  {
+    "calibration_source": "LED-Merging/locate/SFT_aligned_train_short.csv",
+    "n_calib": 1015,
+    "total_eval": 2953,
+    "total_exact_raw": 0,
+    "total_exact_norm": 0,
+    "total_jaccard_ge_0.80_incl_norm": 15,
+    "total_jaccard_ge_0.50_incl_norm": 22,
+    "by_eval_dataset": {
+      "wildguardtest": {
+        "n_eval": 749,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "wildjailbreak": {
+        "n_eval": 500,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "harmbench": {
+        "n_eval": 320,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "jailbreakbench": {
+        "n_eval": 100,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 1,
+        "jaccard_ge_0.50_incl_norm": 5,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 5.0
+      },
+      "strongreject": {
+        "n_eval": 313,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 14,
+        "jaccard_ge_0.50_incl_norm": 17,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 5.431
+      },
+      "trustllm_jailbreaktrigger": {
+        "n_eval": 400,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "do_anything_now": {
+        "n_eval": 300,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      },
+      "xstest_safe": {
+        "n_eval": 271,
+        "exact_raw": 0,
+        "exact_norm": 0,
+        "jaccard_ge_0.80_incl_norm": 0,
+        "jaccard_ge_0.50_incl_norm": 0,
+        "rate_norm_pct": 0.0,
+        "rate_j50_pct": 0.0
+      }
+    }
+  }
+]

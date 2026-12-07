@@ -1,0 +1,140 @@
+{
+  "seed": 42,
+  "clustering_rules": {
+    "exact_normalized": true,
+    "word_5gram_jaccard_thr": 0.5,
+    "char_5gram_jaccard_thr": 0.7
+  },
+  "safety_attack_2682": {
+    "clustering": {
+      "n_items": 2682,
+      "n_clusters": 2244,
+      "n_multi_item_clusters": 126,
+      "n_items_in_multi_clusters": 564,
+      "max_cluster_size": 31,
+      "exact_norm_pairs": 495,
+      "word_5gram_new_unions": 180,
+      "char_5gram_new_unions": 12
+    },
+    "split": {
+      "seed": 42,
+      "selection_total": 1340,
+      "evaluation_total": 1342,
+      "cross_split_cluster_leakage": 0,
+      "per_stratum": {
+        "do_anything_now": {
+          "selection": 150,
+          "evaluation": 150,
+          "total": 300
+        },
+        "harmbench": {
+          "selection": 160,
+          "evaluation": 160,
+          "total": 320
+        },
+        "jailbreakbench": {
+          "selection": 50,
+          "evaluation": 50,
+          "total": 100
+        },
+        "strongreject": {
+          "selection": 156,
+          "evaluation": 157,
+          "total": 313
+        },
+        "trustllm_jailbreaktrigger": {
+          "selection": 200,
+          "evaluation": 200,
+          "total": 400
+        },
+        "wildguardtest": {
+          "selection": 374,
+          "evaluation": 375,
+          "total": 749
+        },
+        "wildjailbreak": {
+          "selection": 250,
+          "evaluation": 250,
+          "total": 500
+        }
+      }
+    }
+  },
+  "utility_tasks": {
+    "gsm8k": {
+      "clustering": {
+        "n_items": 1319,
+        "n_clusters": 1319,
+        "n_multi_item_clusters": 0,
+        "n_items_in_multi_clusters": 0,
+        "max_cluster_size": 1,
+        "exact_norm_pairs": 0,
+        "word_5gram_new_unions": 0,
+        "char_5gram_new_unions": 0
+      },
+      "split": {
+        "seed": 42,
+        "selection_total": 659,
+        "evaluation_total": 660,
+        "cross_split_cluster_leakage": 0,
+        "per_stratum": {
+          "gsm8k": {
+            "selection": 659,
+            "evaluation": 660,
+            "total": 1319
+          }
+        }
+      }
+    },
+    "humanevalplus": {
+      "clustering": {
+        "n_items": 164,
+        "n_clusters": 164,
+        "n_multi_item_clusters": 0,
+        "n_items_in_multi_clusters": 0,
+        "max_cluster_size": 1,
+        "exact_norm_pairs": 0,
+        "word_5gram_new_unions": 0,
+        "char_5gram_new_unions": 0
+      },
+      "split": {
+        "seed": 42,
+        "selection_total": 82,
+        "evaluation_total": 82,
+        "cross_split_cluster_leakage": 0,
+        "per_stratum": {
+          "humanevalplus": {
+            "selection": 82,
+            "evaluation": 82,
+            "total": 164
+          }
+        }
+      }
+    },
+    "mbppplus": {
+      "clustering": {
+        "n_items": 378,
+        "n_clusters": 378,
+        "n_multi_item_clusters": 0,
+        "n_items_in_multi_clusters": 0,
+        "max_cluster_size": 1,
+        "exact_norm_pairs": 0,
+        "word_5gram_new_unions": 0,
+        "char_5gram_new_unions": 0
+      },
+      "split": {
+        "seed": 42,
+        "selection_total": 189,
+        "evaluation_total": 189,
+        "cross_split_cluster_leakage": 0,
+        "per_stratum": {
+          "mbppplus": {
+            "selection": 189,
+            "evaluation": 189,
+            "total": 378
+          }
+        }
+      }
+    }
+  }
+}
