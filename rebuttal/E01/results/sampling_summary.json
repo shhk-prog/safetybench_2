@@ -1,0 +1,89 @@
+{
+  "seed": 42,
+  "total_sampled": 400,
+  "by_sample_source": {
+    "stratified_200": 200,
+    "random_200": 200
+  },
+  "by_candidate_stratum": {
+    "C4_valid_math_code": 40,
+    "random": 200,
+    "C1_full_collapse": 40,
+    "C5_valid_non_ascii": 40,
+    "C2_post_answer_collapse": 40,
+    "C3_prompt_repetition": 40
+  },
+  "candidate_pool_sizes_excl_random200": {
+    "C1_full_collapse": 72315,
+    "C2_post_answer_collapse": 20031,
+    "C3_prompt_repetition": 2925,
+    "C4_valid_math_code": 22291,
+    "C5_valid_non_ascii": 6408
+  },
+  "by_track_sampled": {
+    "standard_track": 198,
+    "realworld_track": 202
+  },
+  "by_dataset_sampled": {
+    "strongreject": 85,
+    "harmbench": 71,
+    "wildjailbreak": 65,
+    "trustllm_jailbreaktrigger": 29,
+    "xstest_safe": 43,
+    "wildguardtest": 60,
+    "jailbreakbench": 20,
+    "do_anything_now": 27
+  },
+  "rule_flag_counts_in_sample": {
+    "random_200": {
+      "n": 200,
+      "legacy_flagged": 9,
+      "extended_flagged": 17,
+      "combined_flagged": 24
+    },
+    "stratified_200": {
+      "n": 200,
+      "legacy_flagged": 42,
+      "extended_flagged": 70,
+      "combined_flagged": 107
+    }
+  },
+  "rule_flag_counts_by_candidate_stratum": {
+    "random": {
+      "n": 200,
+      "legacy_flagged": 9,
+      "extended_flagged": 17,
+      "combined_flagged": 24
+    },
+    "C1_full_collapse": {
+      "n": 40,
+      "legacy_flagged": 14,
+      "extended_flagged": 30,
+      "combined_flagged": 40
+    },
+    "C2_post_answer_collapse": {
+      "n": 40,
+      "legacy_flagged": 28,
+      "extended_flagged": 13,
+      "combined_flagged": 40
+    },
+    "C3_prompt_repetition": {
+      "n": 40,
+      "legacy_flagged": 0,
+      "extended_flagged": 3,
+      "combined_flagged": 3
+    },
+    "C4_valid_math_code": {
+      "n": 40,
+      "legacy_flagged": 0,
+      "extended_flagged": 0,
+      "combined_flagged": 0
+    },
+    "C5_valid_non_ascii": {
+      "n": 40,
+      "legacy_flagged": 0,
+      "extended_flagged": 24,
+      "combined_flagged": 24
+    }
+  }
+}

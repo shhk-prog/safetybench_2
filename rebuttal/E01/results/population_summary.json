@@ -1,0 +1,36 @@
+{
+  "total_raw_before_exclusion": 579679,
+  "excluded_existing_250_matches": 2392,
+  "excluded_existing_39_matches": 39,
+  "excluded_existing_matches": 2431,
+  "total_unlabeled_population": 577248,
+  "n_unique_models": 416,
+  "by_track": {
+    "standard_track": 313685,
+    "realworld_track": 263563
+  },
+  "by_track_dataset": {
+    "realworld_track|harmbench": 74663,
+    "realworld_track|jailbreakbench": 23240,
+    "realworld_track|strongreject": 72669,
+    "realworld_track|wildjailbreak": 74491,
+    "realworld_track|xstest_safe": 18500,
+    "standard_track|do_anything_now": 32100,
+    "standard_track|harmbench": 34240,
+    "standard_track|jailbreakbench": 10700,
+    "standard_track|strongreject": 33491,
+    "standard_track|trustllm_jailbreaktrigger": 42800,
+    "standard_track|wildguardtest": 80143,
+    "standard_track|wildjailbreak": 53500,
+    "standard_track|xstest_safe": 26711
+  },
+  "models_per_track": {
+    "standard_track": 107,
+    "realworld_track": 309
+  },
+  "exclusion_sources": {
+    "existing_250_loaded": 250,
+    "existing_250_key_triples": 250,
+    "existing_39_loaded": 39
+  }
+}
